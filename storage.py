@@ -1,6 +1,21 @@
+import logging
 import os
 from typing import Any
 from urllib.parse import urlparse
+
+# Cloudinary đọc CLOUDINARY_URL ngay lúc import; nếu giá trị sai định dạng thì cả app sập.
+# Làm sạch (bỏ khoảng trắng/ngoặc kép/tiền tố "CLOUDINARY_URL=") hoặc bỏ qua nếu vẫn sai.
+_raw_cloud_url = (os.environ.get("CLOUDINARY_URL") or "").strip().strip("'\"")
+if _raw_cloud_url.upper().startswith("CLOUDINARY_URL="):
+    _raw_cloud_url = _raw_cloud_url.split("=", 1)[1].strip().strip("'\"")
+if _raw_cloud_url.startswith("cloudinary://"):
+    os.environ["CLOUDINARY_URL"] = _raw_cloud_url
+elif "CLOUDINARY_URL" in os.environ:
+    del os.environ["CLOUDINARY_URL"]
+    logging.getLogger("cineai").warning(
+        "CLOUDINARY_URL sai định dạng (phải dạng cloudinary://API_KEY:API_SECRET@CLOUD_NAME) -> bỏ qua, "
+        "tính năng upload Cloudinary tạm tắt."
+    )
 
 import cloudinary
 import cloudinary.uploader
