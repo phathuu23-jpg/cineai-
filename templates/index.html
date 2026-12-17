@@ -1,0 +1,499 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="CINEAI - Xem phim online Vietsub, Thuyết minh, cập nhật tập mới mỗi ngày." />
+  <title>CINEAI - Xem Phim Online</title>
+  <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-6351562966547292"
+       crossorigin="anonymous"></script>
+  <style>
+    :root {
+      --bg: #07090e;
+      --surface: #111622;
+      --surface-2: #182030;
+      --text: #f3f6fb;
+      --muted: #9aa5b8;
+      --accent: #f5b400;
+      --heading: #ff7b29;
+      --badge: rgba(126, 86, 58, 0.92);
+      --border: rgba(255, 255, 255, 0.08);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      line-height: 1.4;
+    }
+    a { color: inherit; text-decoration: none; }
+
+    .topbar {
+      display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap;
+      padding: 12px 20px; border-bottom: 1px solid var(--border);
+      background: rgba(10, 14, 22, 0.94); position: sticky; top: 0; z-index: 30;
+      backdrop-filter: blur(8px);
+    }
+    .left-group { display: flex; align-items: center; gap: 12px; }
+    .menu-btn {
+      width: 38px; height: 38px; border-radius: 8px;
+      border: 1px solid var(--border); background: var(--surface);
+      color: var(--text); font-size: 19px; line-height: 1;
+      display: inline-flex; align-items: center; justify-content: center;
+      cursor: pointer;
+    }
+    .menu-btn:hover { border-color: var(--accent); color: var(--accent); }
+    .brand { font-weight: 800; letter-spacing: 0.06em; color: var(--accent); font-size: 20px; }
+
+    .search-box { display: flex; gap: 8px; flex: 1; max-width: 360px; }
+    .search-box input {
+      width: 100%; padding: 7px 12px; border-radius: 8px;
+      border: 1px solid var(--border); background: var(--surface); color: var(--text); font-size: 13.5px;
+    }
+
+    .auth-area { position: relative; display: flex; align-items: center; gap: 8px; }
+    .btn-gold {
+      padding: 8px 15px; border-radius: 8px; background: var(--accent);
+      color: #111; font-weight: 700; border: none; cursor: pointer; font-size: 13.5px;
+      display: inline-flex; align-items: center; gap: 6px;
+    }
+    .btn-ghost {
+      padding: 7px 12px; border-radius: 8px; border: 1px solid var(--border);
+      background: var(--surface); color: var(--text); font-weight: 600; cursor: pointer; font-size: 13px;
+    }
+
+    .login-dropdown {
+      display: none; position: absolute; right: 0; top: calc(100% + 8px);
+      min-width: 210px; background: var(--surface); border: 1px solid var(--border);
+      border-radius: 10px; padding: 6px; z-index: 45; box-shadow: 0 12px 28px rgba(0,0,0,0.45);
+    }
+    .login-dropdown.open { display: flex; flex-direction: column; gap: 4px; }
+    .dropdown-item {
+      padding: 9px 12px; border-radius: 7px; font-size: 13.5px; color: var(--text);
+      display: flex; justify-content: space-between; align-items: center;
+    }
+    .dropdown-item:hover { background: var(--surface-2); color: var(--accent); }
+    .dropdown-divider { height: 1px; background: var(--border); margin: 4px 0; }
+
+    .drawer-backdrop {
+      display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.62);
+      z-index: 50;
+    }
+    .drawer-backdrop.open { display: block; }
+    .drawer {
+      position: fixed; top: 0; left: -290px; width: 280px; max-width: 82vw;
+      height: 100vh; background: var(--surface); border-right: 1px solid var(--border);
+      z-index: 60; padding: 18px 16px; transition: left 0.22s ease;
+      display: flex; flex-direction: column; gap: 8px;
+    }
+    .drawer.open { left: 0; }
+    .drawer-head {
+      display: flex; justify-content: space-between; align-items: center;
+      padding-bottom: 12px; margin-bottom: 8px; border-bottom: 1px solid var(--border);
+    }
+    .drawer-close {
+      background: transparent; border: none; color: var(--muted);
+      font-size: 22px; cursor: pointer; padding: 2px 6px;
+    }
+    .drawer-link {
+      padding: 10px 12px; border-radius: 8px; font-size: 14px; font-weight: 600;
+      color: var(--text); display: block;
+    }
+    .drawer-link:hover { background: var(--surface-2); color: var(--accent); }
+    .drawer-section {
+      font-size: 11px; text-transform: uppercase; color: var(--muted);
+      letter-spacing: 0.06em; margin: 10px 12px 4px; font-weight: 700;
+    }
+
+    .container { max-width: 1320px; margin: 0 auto; padding: 24px 20px 56px; }
+    .filter-bar { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 24px; }
+    .chip {
+      padding: 6px 12px; border-radius: 999px; font-size: 12.5px; font-weight: 600;
+      background: var(--surface); color: var(--muted); border: 1px solid var(--border);
+    }
+    .chip.active { background: var(--accent); color: #111; border-color: var(--accent); }
+
+    .section-title {
+      font-size: 20px; font-weight: 800; letter-spacing: 0.03em;
+      text-transform: uppercase; margin-bottom: 16px;
+    }
+    .section-title.orange { color: var(--heading); }
+
+    .carousel-wrap { position: relative; margin-bottom: 42px; }
+    .carousel-track {
+      display: grid; grid-auto-flow: column;
+      grid-auto-columns: calc((100% - 48px) / 4);
+      gap: 16px; overflow-x: auto; scroll-behavior: smooth;
+      scrollbar-width: none;
+    }
+    .carousel-track::-webkit-scrollbar { display: none; }
+    .rec-card {
+      position: relative; border-radius: 8px; overflow: hidden;
+      aspect-ratio: 16 / 8.2; background: var(--surface); display: block;
+      border: 1px solid var(--border);
+    }
+    .rec-card img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .rec-overlay {
+      position: absolute; inset: 0;
+      background: linear-gradient(to top, rgba(0,0,0,0.9) 0%, rgba(0,0,0,0.2) 55%, rgba(0,0,0,0.08) 100%);
+      display: flex; align-items: flex-end; padding: 12px 14px;
+    }
+    .rec-title {
+      font-size: 15px; font-weight: 700; white-space: nowrap;
+      overflow: hidden; text-overflow: ellipsis; width: 100%;
+    }
+    .badge {
+      position: absolute; top: 8px; left: 8px; z-index: 2;
+      background: var(--badge); color: #fff; font-size: 11px; font-weight: 600;
+      padding: 3px 8px; border-radius: 5px; backdrop-filter: blur(4px);
+    }
+    .carousel-next {
+      position: absolute; right: 0; top: 50%; transform: translateY(-50%);
+      width: 42px; height: 56px; border: none; cursor: pointer;
+      background: rgba(8, 11, 18, 0.78); color: #fff; font-size: 24px;
+      border-radius: 6px 0 0 6px; z-index: 3;
+    }
+
+    .main-grid {
+      display: grid; grid-template-columns: minmax(0, 1fr) 310px;
+      gap: 32px; align-items: start;
+    }
+    .latest-grid {
+      display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 18px 16px;
+    }
+    .poster-card { display: block; }
+    .poster-thumb {
+      position: relative; border-radius: 8px; overflow: hidden;
+      aspect-ratio: 2 / 3; background: var(--surface); margin-bottom: 8px;
+      border: 1px solid var(--border);
+    }
+    .poster-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .poster-title {
+      font-size: 14px; font-weight: 600; white-space: nowrap;
+      overflow: hidden; text-overflow: ellipsis;
+    }
+
+    .rank-box { border-left: 1px dashed rgba(255,255,255,0.16); padding-left: 22px; }
+    .rank-list { display: flex; flex-direction: column; gap: 12px; }
+    .rank-item {
+      display: flex; gap: 12px; align-items: center;
+      padding: 8px; border-radius: 8px; transition: background 0.15s ease;
+    }
+    .rank-item:hover { background: var(--surface); }
+    .rank-item img {
+      width: 56px; height: 76px; object-fit: cover; border-radius: 6px;
+      flex-shrink: 0; background: var(--surface); border: 1px solid var(--border);
+    }
+    .rank-meta { min-width: 0; }
+    .rank-name {
+      font-size: 14px; font-weight: 700; white-space: nowrap;
+      overflow: hidden; text-overflow: ellipsis;
+    }
+    .rank-year { font-size: 12px; color: var(--muted); margin: 2px 0 4px; }
+    .stars { color: var(--accent); font-size: 13px; letter-spacing: 1px; }
+    .empty-msg {
+      grid-column: 1 / -1; padding: 28px; text-align: center;
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 10px; color: var(--muted);
+    }
+
+    @media (max-width: 1024px) {
+      .carousel-track { grid-auto-columns: calc((100% - 16px) / 2); }
+      .main-grid { grid-template-columns: 1fr; }
+      .rank-box { border-left: none; padding-left: 0; border-top: 1px dashed rgba(255,255,255,0.16); padding-top: 24px; }
+    }
+    @media (max-width: 600px) {
+      .carousel-track { grid-auto-columns: 82%; }
+      .latest-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+  </style>
+</head>
+<body>
+  <div class="drawer-backdrop" id="drawerBackdrop"></div>
+  <aside class="drawer" id="sideDrawer" aria-label="Menu điều hướng">
+    <div class="drawer-head">
+      <span class="brand">CINEAI</span>
+      <button type="button" class="drawer-close" id="closeDrawer" aria-label="Đóng menu">&times;</button>
+    </div>
+
+    <div class="drawer-section">Khám phá</div>
+    <a href="{{ url_for('index') }}" class="drawer-link">Trang chủ</a>
+    <a href="{{ url_for('index', section='new') }}" class="drawer-link">Phim mới cập nhật</a>
+    <a href="{{ url_for('index', section='hot') }}" class="drawer-link">Phim xem nhiều</a>
+
+    <div class="drawer-section">Tài khoản &amp; Quản trị</div>
+    {% if user_name %}
+      <span class="drawer-link" style="color: var(--accent); cursor: default;">Khách: {{ user_name }}</span>
+      <a href="{{ url_for('history') }}" class="drawer-link">Lịch sử xem</a>
+      <a href="{{ url_for('favorites') }}" class="drawer-link">Phim yêu thích</a>
+      <a href="{{ url_for('account') }}" class="drawer-link">Tài khoản của tôi</a>
+      <a href="{{ url_for('user_logout') }}" class="drawer-link">Đăng xuất khách</a>
+    {% else %}
+      <a href="{{ url_for('user_login') }}" class="drawer-link">Đăng nhập khách hàng</a>
+      <a href="{{ url_for('register') }}" class="drawer-link">Đăng ký tài khoản</a>
+    {% endif %}
+
+    <div class="drawer-divider"></div>
+    {% if is_admin %}
+      <a href="{{ url_for('admin') }}" class="drawer-link">Quản trị phim (Admin)</a>
+      <a href="{{ url_for('ai_studio') }}" class="drawer-link">AI Studio</a>
+      <a href="{{ url_for('logout') }}" class="drawer-link">Đăng xuất Admin</a>
+    {% else %}
+      <a href="{{ url_for('login') }}" class="drawer-link">Đăng nhập Admin</a>
+    {% endif %}
+  </aside>
+
+  <header class="topbar">
+    <div class="left-group">
+      <button type="button" class="menu-btn" id="openDrawer" aria-label="Mở menu">&#9776;</button>
+      <a href="{{ url_for('index') }}" class="brand">CINEAI</a>
+    </div>
+
+    <form method="GET" action="{{ url_for('index') }}" class="search-box">
+      {% if selected_genre %}
+        <input type="hidden" name="genre" value="{{ selected_genre }}" />
+      {% endif %}
+      <input type="text" name="q" value="{{ search_q or '' }}" placeholder="Tìm tên phim, Vietsub, Thuyết Minh..." />
+      <button type="submit" class="btn-gold">Tìm</button>
+    </form>
+
+    <div class="auth-area">
+      {% if is_admin or user_name %}
+        <button type="button" class="btn-gold" id="loginMenuBtn">
+          {{ user_name or "Admin" }} &#9662;
+        </button>
+      {% else %}
+        <button type="button" class="btn-gold" id="loginMenuBtn">
+          Đăng nhập &#9662;
+        </button>
+      {% endif %}
+
+      <div class="login-dropdown" id="loginDropdown">
+        {% if is_admin %}
+          <a href="{{ url_for('admin_dashboard') }}" class="dropdown-item">Dashboard</a>
+          <a href="{{ url_for('admin') }}" class="dropdown-item">Quản trị phim</a>
+          <a href="{{ url_for('ai_studio') }}" class="dropdown-item">AI Studio</a>
+          <div class="dropdown-divider"></div>
+          <a href="{{ url_for('logout') }}" class="dropdown-item">Thoát Admin</a>
+        {% else %}
+          <a href="{{ url_for('user_login') }}" class="dropdown-item">Đăng nhập khách</a>
+          <a href="{{ url_for('register') }}" class="dropdown-item">Đăng ký khách</a>
+          <div class="dropdown-divider"></div>
+          <a href="{{ url_for('login') }}" class="dropdown-item">Đăng nhập Admin</a>
+        {% endif %}
+
+        {% if user_name %}
+          <div class="dropdown-divider"></div>
+          <a href="{{ url_for('history') }}" class="dropdown-item">Lịch sử xem</a>
+          <a href="{{ url_for('favorites') }}" class="dropdown-item">Phim yêu thích</a>
+          <a href="{{ url_for('account') }}" class="dropdown-item">Tài khoản</a>
+          <a href="{{ url_for('user_logout') }}" class="dropdown-item">Đăng xuất ({{ user_name }})</a>
+        {% endif %}
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    {% if genres %}
+      <div class="filter-bar">
+        <a href="{{ url_for('index', q=search_q) }}" class="chip {% if not selected_genre or selected_genre.lower() == 'all' %}active{% endif %}">Tất cả</a>
+        {% for g in genres %}
+          <a href="{{ url_for('index', genre=g, q=search_q) }}" class="chip {% if selected_genre and selected_genre.lower() == g.lower() %}active{% endif %}">{{ g }}</a>
+        {% endfor %}
+      </div>
+    {% endif %}
+
+    <form method="GET" action="{{ url_for('index') }}" style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:18px;">
+      <input type="hidden" name="q" value="{{ search_q or '' }}" />
+      <input type="hidden" name="genre" value="{{ selected_genre or '' }}" />
+      <select name="year" onchange="this.form.submit()" style="background:var(--surface); color:var(--text); border:1px solid var(--border); border-radius:8px; padding:7px 10px;">
+        <option value="">Mọi năm</option>
+        {% for y in years %}<option value="{{ y }}" {% if selected_year == y %}selected{% endif %}>{{ y }}</option>{% endfor %}
+      </select>
+      <select name="audio" onchange="this.form.submit()" style="background:var(--surface); color:var(--text); border:1px solid var(--border); border-radius:8px; padding:7px 10px;">
+        <option value="">Mọi bản dịch</option>
+        {% for a in ['Vietsub', 'Thuyết Minh', 'Lồng Tiếng'] %}<option value="{{ a }}" {% if selected_audio == a %}selected{% endif %}>{{ a }}</option>{% endfor %}
+      </select>
+      <select name="section" onchange="this.form.submit()" style="background:var(--surface); color:var(--text); border:1px solid var(--border); border-radius:8px; padding:7px 10px;">
+        <option value="all" {% if section != 'hot' %}selected{% endif %}>Mới cập nhật</option>
+        <option value="hot" {% if section == 'hot' %}selected{% endif %}>Xem nhiều</option>
+      </select>
+    </form>
+
+    {% if continue_items %}
+      <h2 class="section-title">TIẾP TỤC XEM</h2>
+      <div class="latest-grid" style="margin-bottom:28px;">
+        {% for h in continue_items %}{% set m = h.movie %}{% if m %}
+          <a href="{{ url_for('watch_slug', slug=m.slug or m.id, ep=h.ep_number) }}" class="poster-card">
+            <div class="poster-thumb">
+              <span class="badge">{% if h.ep_number %}Xem tiếp tập {{ h.ep_number }}{% else %}Xem tiếp{% endif %}</span>
+              <img class="movie-art" data-title="{{ m.title }}" data-mode="poster" src="{{ m.poster_url or m.banner_url or '' }}" alt="{{ m.title }}" loading="lazy" />
+            </div>
+            <div class="poster-title">{{ m.title }}</div>
+          </a>
+        {% endif %}{% endfor %}
+      </div>
+    {% endif %}
+
+    {% if recommended_movies %}
+      <h2 class="section-title orange">ĐỀ XUẤT</h2>
+      <div class="carousel-wrap">
+        <div class="carousel-track" id="recTrack">
+          {% for m in recommended_movies %}
+            {% set yt_id = extract_youtube_id(m.video_url or '') if m.video_url else '' %}
+            {% set fallback_img = ('https://img.youtube.com/vi/' ~ yt_id ~ '/hqdefault.jpg') if yt_id else '' %}
+            <a href="{{ url_for('watch_slug', slug=m.slug or m.id) }}" class="rec-card">
+              <span class="badge">{{ m.badge_text }}</span>
+              <img class="movie-art" data-title="{{ m.title }}" data-mode="banner" src="{{ m.banner_url or m.poster_url or fallback_img }}" alt="{{ m.title }}" loading="lazy" />
+              <div class="rec-overlay">
+                <div class="rec-title">{{ m.title }}</div>
+              </div>
+            </a>
+          {% endfor %}
+        </div>
+        <button type="button" class="carousel-next" id="recNext" aria-label="Xem thêm đề xuất">&rsaquo;</button>
+      </div>
+    {% endif %}
+
+    <div class="main-grid">
+      <section>
+        <h2 class="section-title">PHIM MỚI CẬP NHẬT</h2>
+        <div class="latest-grid">
+          {% for m in latest_movies %}
+            {% set yt_id = extract_youtube_id(m.video_url or '') if m.video_url else '' %}
+            {% set fallback_img = ('https://img.youtube.com/vi/' ~ yt_id ~ '/hqdefault.jpg') if yt_id else '' %}
+            <a href="{{ url_for('watch_slug', slug=m.slug or m.id) }}" class="poster-card">
+              <div class="poster-thumb">
+                <span class="badge">{{ m.badge_text }}</span>
+                <img class="movie-art" data-title="{{ m.title }}" data-mode="poster" src="{{ m.poster_url or m.banner_url or fallback_img }}" alt="{{ m.title }}" loading="lazy" />
+              </div>
+              <div class="poster-title">{{ m.title }}</div>
+            </a>
+          {% else %}
+            <div class="empty-msg">Chưa có phim phù hợp. Bấm <strong>Đăng nhập</strong> &rarr; <strong>Đăng nhập Admin</strong> để đăng phim mới.</div>
+          {% endfor %}
+        </div>
+        {% if pages > 1 %}
+          <div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:20px; align-items:center;">
+            {% if page > 1 %}<a class="chip" href="{{ page_url(page - 1) }}">&lsaquo; Trước</a>{% endif %}
+            {% for p in range(1, pages + 1) %}
+              {% if p == 1 or p == pages or (p - page)|abs <= 2 %}
+                <a class="chip {% if p == page %}active{% endif %}" href="{{ page_url(p) }}">{{ p }}</a>
+              {% elif (p - page)|abs == 3 %}<span style="color:var(--muted);">…</span>{% endif %}
+            {% endfor %}
+            {% if page < pages %}<a class="chip" href="{{ page_url(page + 1) }}">Sau &rsaquo;</a>{% endif %}
+          </div>
+        {% endif %}
+      </section>
+
+      <aside class="rank-box">
+        <h2 class="section-title">BẢNG XẾP HẠNG</h2>
+        <div class="rank-list">
+          {% for m in ranked_movies %}
+            {% set yt_id = extract_youtube_id(m.video_url or '') if m.video_url else '' %}
+            {% set fallback_img = ('https://img.youtube.com/vi/' ~ yt_id ~ '/hqdefault.jpg') if yt_id else '' %}
+            <a href="{{ url_for('watch_slug', slug=m.slug or m.id) }}" class="rank-item">
+              <img class="movie-art" data-title="{{ m.title }}" data-mode="rank" src="{{ m.poster_url or m.banner_url or fallback_img }}" alt="{{ m.title }}" loading="lazy" />
+              <div class="rank-meta">
+                <div class="rank-name">{{ m.title }}</div>
+                <div class="rank-year">{{ m.release_year or 2026 }}</div>
+                {% set stars = m.rating or 5 %}
+                <div class="stars">{{ "★" * stars }}{{ "☆" * (5 - stars) }}</div>
+              </div>
+            </a>
+          {% endfor %}
+        </div>
+      </aside>
+    </div>
+  </main>
+
+  <script>
+    function escapeXml(str) {
+      return String(str || "").replace(/[<>&'"]/g, (ch) => ({
+        "<": "&lt;", ">": "&gt;", "&": "&amp;", "'": "&apos;", '"': "&quot;"
+      }[ch]));
+    }
+
+    function buildPlaceholderDataUrl(title, mode) {
+      const cleanTitle = escapeXml((title || "CINEAI").slice(0, 34));
+      const w = mode === "banner" ? 640 : 400;
+      const h = mode === "banner" ? 320 : 600;
+      const fontSize = mode === "rank" ? 26 : 28;
+      const svg = `
+        <svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">
+          <defs>
+            <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stop-color="#182238"/>
+              <stop offset="55%" stop-color="#0e1422"/>
+              <stop offset="100%" stop-color="#2a190d"/>
+            </linearGradient>
+          </defs>
+          <rect width="100%" height="100%" fill="url(#g)"/>
+          <circle cx="${Math.round(w * 0.82)}" cy="${Math.round(h * 0.22)}" r="${Math.round(Math.min(w, h) * 0.22)}" fill="#f5b400" fill-opacity="0.12"/>
+          <text x="50%" y="44%" text-anchor="middle" fill="#f5b400" font-family="system-ui,sans-serif" font-size="16" font-weight="800" letter-spacing="3">CINEAI</text>
+          <text x="50%" y="56%" text-anchor="middle" fill="#f8fafc" font-family="system-ui,sans-serif" font-size="${fontSize}" font-weight="700">${cleanTitle}</text>
+        </svg>
+      `.trim();
+      return "data:image/svg+xml;charset=UTF-8," + encodeURIComponent(svg);
+    }
+
+    document.querySelectorAll("img.movie-art").forEach((img) => {
+      const title = img.dataset.title || "CINEAI";
+      const mode = img.dataset.mode || "poster";
+      const fallback = buildPlaceholderDataUrl(title, mode);
+
+      const applyFallback = () => {
+        if (img.dataset.fallbackApplied === "1") return;
+        img.dataset.fallbackApplied = "1";
+        img.src = fallback;
+      };
+
+      img.addEventListener("error", applyFallback);
+      if (!img.getAttribute("src") || !img.getAttribute("src").trim()) {
+        applyFallback();
+      }
+    });
+
+    const track = document.getElementById("recTrack");
+    const nextBtn = document.getElementById("recNext");
+    if (track && nextBtn) {
+      nextBtn.addEventListener("click", () => {
+        const step = track.clientWidth * 0.8;
+        if (track.scrollLeft + track.clientWidth >= track.scrollWidth - 8) {
+          track.scrollTo({ left: 0, behavior: "smooth" });
+        } else {
+          track.scrollBy({ left: step, behavior: "smooth" });
+        }
+      });
+    }
+
+    const openDrawer = document.getElementById("openDrawer");
+    const closeDrawer = document.getElementById("closeDrawer");
+    const sideDrawer = document.getElementById("sideDrawer");
+    const drawerBackdrop = document.getElementById("drawerBackdrop");
+
+    function setDrawer(open) {
+      if (!sideDrawer || !drawerBackdrop) return;
+      sideDrawer.classList.toggle("open", open);
+      drawerBackdrop.classList.toggle("open", open);
+    }
+
+    if (openDrawer) openDrawer.addEventListener("click", () => setDrawer(true));
+    if (closeDrawer) closeDrawer.addEventListener("click", () => setDrawer(false));
+    if (drawerBackdrop) drawerBackdrop.addEventListener("click", () => setDrawer(false));
+
+    const loginMenuBtn = document.getElementById("loginMenuBtn");
+    const loginDropdown = document.getElementById("loginDropdown");
+    if (loginMenuBtn && loginDropdown) {
+      loginMenuBtn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        loginDropdown.classList.toggle("open");
+      });
+      document.addEventListener("click", () => {
+        loginDropdown.classList.remove("open");
+      });
+    }
+  </script>
+</body>
+</html>

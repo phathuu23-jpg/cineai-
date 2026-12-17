@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="vi"><head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width, initial-scale=1.0"/><title>Tài khoản - CINEAI</title>
+<style>
+  :root{--bg:#07090e;--surface:#111622;--surface-2:#182030;--text:#f3f6fb;--muted:#9aa5b8;--accent:#f5b400;--border:rgba(255,255,255,.08);--badge:rgba(126,86,58,.92)}
+  *{box-sizing:border-box;margin:0;padding:0}body{background:var(--bg);color:var(--text);font-family:system-ui,sans-serif}a{color:inherit;text-decoration:none}
+  .topbar{display:flex;align-items:center;justify-content:space-between;padding:12px 20px;border-bottom:1px solid var(--border);background:rgba(10,14,22,.92)}
+  .brand{font-weight:800;letter-spacing:.06em;color:var(--accent);font-size:20px}
+  .wrap{max-width:1100px;margin:0 auto;padding:24px 20px 60px}
+  .tabs{display:flex;gap:8px;margin-bottom:20px;flex-wrap:wrap}
+  .btn{padding:8px 14px;border-radius:8px;border:1px solid var(--border);background:var(--surface);color:var(--text);font-weight:600;cursor:pointer;font-size:13.5px}
+  .btn.on,.btn-gold{background:var(--accent);color:#111;border:none}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:16px}
+  .card img{width:100%;aspect-ratio:2/3;object-fit:cover;border-radius:10px;background:var(--surface-2);display:block}
+  .card .t{font-size:13.5px;font-weight:700;margin-top:8px}.card .s{font-size:12px;color:var(--muted);margin-top:2px}
+  .panel{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:20px;margin-bottom:20px;max-width:520px}
+  .panel h2{font-size:16px;margin-bottom:14px}
+  label{display:block;font-size:12px;color:var(--muted);margin:10px 0 4px}
+  input{width:100%;background:var(--surface-2);border:1px solid var(--border);color:var(--text);border-radius:8px;padding:9px 11px;font-size:14px}
+  .msg{padding:10px 14px;border-radius:8px;margin-bottom:14px;font-size:14px}.ok{background:rgba(22,163,74,.18);color:#86efac}.err{background:rgba(220,38,38,.18);color:#fca5a5}.info{background:rgba(59,130,246,.18);color:#93c5fd}
+  .empty{color:var(--muted);padding:30px 0}
+</style></head>
+<body>
+<header class="topbar"><a class="brand" href="{{ url_for('index') }}">CINEAI</a><a class="btn" href="{{ url_for('index') }}">Trang chủ</a></header>
+<main class="wrap">
+  <div class="tabs">
+    <a class="btn {{ 'on' if mode == 'history' }}" href="{{ url_for('history') }}">Lịch sử xem</a>
+    <a class="btn {{ 'on' if mode == 'favorites' }}" href="{{ url_for('favorites') }}">Yêu thích</a>
+    <a class="btn {{ 'on' if mode == 'profile' }}" href="{{ url_for('account') }}">Tài khoản</a>
+  </div>
+  {% if error %}<div class="msg err">{{ error }}</div>{% endif %}
+  {% if success %}<div class="msg ok">{{ success }}</div>{% endif %}
+  {% with messages = get_flashed_messages(with_categories=true) %}{% for c, m in messages %}<div class="msg info">{{ m }}</div>{% endfor %}{% endwith %}
+
+  {% if mode == 'profile' %}
+    <form class="panel" method="POST">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/><input type="hidden" name="action" value="update_profile"/>
+      <h2>Thông tin</h2>
+      <label>Tên đăng nhập</label><input value="{{ current_user.username }}" disabled/>
+      <label>Tên hiển thị</label><input name="display_name" value="{{ current_user.display_name }}" required/>
+      <p style="margin-top:14px;"><button class="btn btn-gold" type="submit">Lưu</button></p>
+    </form>
+    <form class="panel" method="POST">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/><input type="hidden" name="action" value="change_password"/>
+      <h2>Đổi mật khẩu</h2>
+      <label>Mật khẩu hiện tại</label><input type="password" name="current_password" required/>
+      <label>Mật khẩu mới (≥ 6 ký tự)</label><input type="password" name="new_password" required/>
+      <label>Nhập lại mật khẩu mới</label><input type="password" name="confirm_password" required/>
+      <p style="margin-top:14px;"><button class="btn btn-gold" type="submit">Đổi mật khẩu</button></p>
+    </form>
+  {% else %}
+    {% if mode == 'history' and items %}
+      <form method="POST" style="margin-bottom:16px;" onsubmit="return confirm('Xóa toàn bộ lịch sử xem?');">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/><input type="hidden" name="action" value="clear_history"/>
+        <button class="btn" type="submit">Xóa lịch sử</button>
+      </form>
+    {% endif %}
+    <div class="grid">
+      {% for it in items %}
+        {% set m = it.movie %}
+        {% if m %}
+        <a class="card" href="{{ url_for('watch_slug', slug=m.slug or m.id, ep=(it.ep_number if mode == 'history' and it.ep_number else None)) }}">
+          <img src="{{ m.poster_url or m.banner_url or '' }}" alt="{{ m.title }}" loading="lazy" onerror="this.style.visibility='hidden'"/>
+          <div class="t">{{ m.title }}</div>
+          <div class="s">{% if mode == 'history' and it.ep_number %}Đang xem: Tập {{ it.ep_number }}{% else %}{{ m.badge_text }}{% endif %}</div>
+        </a>
+        {% endif %}
+      {% else %}
+        <div class="empty">{{ "Bạn chưa xem phim nào." if mode == 'history' else "Bạn chưa thêm phim yêu thích nào." }}</div>
+      {% endfor %}
+    </div>
+  {% endif %}
+</main></body></html>

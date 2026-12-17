@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="vi"><head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width, initial-scale=1.0"/><title>Dashboard - CINEAI</title>
+{% include '_admin_style.html' %}</head>
+<body><div class="wrap">
+{% set admin_title = "Dashboard CINEAI" %}{% include '_admin_nav.html' %}
+
+<div class="stat-grid">
+  <div class="stat"><b>{{ stats.movies }}</b><span>Phim</span></div>
+  <div class="stat"><b>{{ stats.episodes }}</b><span>Tập</span></div>
+  <div class="stat"><b>{{ stats.users }}</b><span>Thành viên (+{{ stats.new_users_7d }} trong 7 ngày)</span></div>
+  <div class="stat"><b>{{ stats.total_views }}</b><span>Tổng lượt xem</span></div>
+  <div class="stat"><b>{{ stats.views_today }}</b><span>Lượt xem hôm nay</span></div>
+  <div class="stat"><b>{{ stats.views_7d }}</b><span>Lượt xem 7 ngày</span></div>
+  <div class="stat"><b>{{ stats.favorites }}</b><span>Lượt yêu thích</span></div>
+</div>
+
+<div class="panel">
+  <div class="panel-title">Lượt xem 14 ngày gần nhất</div>
+  <div class="bars">
+    {% for c in chart %}
+      <div class="bar" title="{{ c.label }}: {{ c.count }} lượt">
+        <span>{{ c.count }}</span>
+        <i style="height: {{ (c.count / max_count * 100)|round|int }}%"></i>
+        <span>{{ c.label }}</span>
+      </div>
+    {% endfor %}
+  </div>
+  <p class="muted" style="font-size:12px;margin-top:10px;">Biểu đồ chỉ có dữ liệu từ lúc cập nhật bản này (mỗi trình duyệt tính 1 lượt / phim / 30 phút).</p>
+</div>
+
+<div class="two">
+  <div class="panel">
+    <div class="panel-title">Top 10 phim xem nhiều</div>
+    <div class="table-wrap"><table>
+      <tr><th>Phim</th><th>Lượt xem</th><th></th></tr>
+      {% for m in top_movies %}
+        <tr><td><a href="{{ url_for('watch_slug', slug=m.slug or m.id) }}">{{ m.title }}</a></td><td>{{ m.views or 0 }}</td>
+        <td><a class="btn" href="{{ url_for('admin', edit=m.id) }}">Sửa</a></td></tr>
+      {% else %}<tr><td colspan="3" class="muted">Chưa có phim.</td></tr>{% endfor %}
+    </table></div>
+  </div>
+  <div class="panel">
+    <div class="panel-title">Thành viên mới</div>
+    <div class="table-wrap"><table>
+      <tr><th>Tên đăng nhập</th><th>Tên hiển thị</th><th>Ngày tạo</th></tr>
+      {% for u in recent_users %}
+        <tr><td>{{ u.username }}</td><td>{{ u.display_name }}</td><td>{{ u.created_at.strftime('%d/%m/%Y') if u.created_at else '—' }}</td></tr>
+      {% else %}<tr><td colspan="3" class="muted">Chưa có thành viên.</td></tr>{% endfor %}
+    </table></div>
+  </div>
+</div>
+
+<div class="two">
+  <div class="panel">
+    <div class="panel-title">Phim chưa có poster</div>
+    {% for m in no_poster %}<p style="margin-bottom:8px;"><a href="{{ url_for('admin', edit=m.id) }}">{{ m.title }}</a></p>
+    {% else %}<p class="muted">Tất cả phim đều có poster.</p>{% endfor %}
+  </div>
+  <div class="panel">
+    <div class="panel-title">Phim chưa có tập nào</div>
+    {% for m in no_episode %}<p style="margin-bottom:8px;"><a href="{{ url_for('admin', edit=m.id) }}">{{ m.title }}</a></p>
+    {% else %}<p class="muted">Tất cả phim đều có tập.</p>{% endfor %}
+  </div>
+</div>
+</div></body></html>

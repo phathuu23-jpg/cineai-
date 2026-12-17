@@ -1,0 +1,14 @@
+<div class="top" style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px;gap:12px;flex-wrap:wrap;">
+  <h1 style="font-size:22px;">{{ admin_title or "Quản trị CINEAI" }}</h1>
+  <div style="display:flex;gap:8px;flex-wrap:wrap;">
+    <a href="{{ url_for('index') }}" class="btn">Trang chủ</a>
+    <a href="{{ url_for('admin_dashboard') }}" class="btn">Dashboard</a>
+    <a href="{{ url_for('admin') }}" class="btn">Quản lý phim</a>
+    <a href="{{ url_for('admin_users') }}" class="btn">Người dùng</a>
+    <a href="{{ url_for('ai_studio') }}" class="btn">AI Studio</a>
+    <a href="{{ url_for('logout') }}" class="btn btn-red">Đăng xuất</a>
+  </div>
+</div>
+{% with messages = get_flashed_messages(with_categories=true) %}
+  {% for cat, msg in messages %}<div class="msg-box msg-{{ cat }}">{{ msg }}</div>{% endfor %}
+{% endwith %}
