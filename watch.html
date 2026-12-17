@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{{ movie.title }} - CINEAI</title>
+  {% set meta_desc = (movie.description or ('Xem phim ' ~ movie.title ~ ' ' ~ movie.audio_tags ~ ' online miễn phí tại CINEAI.'))[:155] %}
+  <meta name="description" content="{{ meta_desc }}" />
+  <meta property="og:title" content="{{ movie.title }} - CINEAI" />
+  <meta property="og:description" content="{{ meta_desc }}" />
+  <meta property="og:type" content="video.movie" />
+  {% if movie.poster_url or movie.banner_url %}<meta property="og:image" content="{{ movie.poster_url or movie.banner_url }}" />{% endif %}
+  <link rel="canonical" href="{{ url_for('watch_slug', slug=movie.slug or movie.id, _external=True) }}" />
+  <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-6351562966547292"
+       crossorigin="anonymous"></script>
+  <style>
+    :root {
+      --bg: #07090e;
+      --surface: #111622;
+      --surface-2: #182030;
+      --text: #f3f6fb;
+      --muted: #9aa5b8;
+      --accent: #f5b400;
+      --heading: #ff7b29;
+      --badge: rgba(126, 86, 58, 0.92);
+      --border: rgba(255, 255, 255, 0.08);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+    }
+    a { color: inherit; text-decoration: none; }
+    .topbar {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 12px 20px; border-bottom: 1px solid var(--border);
+      background: rgba(10, 14, 22, 0.92); position: sticky; top: 0; z-index: 20;
+      backdrop-filter: blur(8px);
+    }
+    .brand { font-weight: 800; letter-spacing: 0.06em; color: var(--accent); font-size: 20px; }
+    .nav-actions { display: flex; gap: 10px; align-items: center; font-size: 13.5px; }
+    .btn {
+      padding: 7px 13px; border-radius: 8px; border: 1px solid var(--border);
+      background: var(--surface); color: var(--text); font-weight: 600;
+    }
+    .btn-gold { background: var(--accent); color: #111; border: none; }
+    .container { max-width: 1320px; margin: 0 auto; padding: 24px 20px 60px; }
+    .watch-layout { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 28px; align-items: start; }
+    .player-box {
+      background: #000; border-radius: 12px; overflow: hidden;
+      border: 1px solid var(--border); aspect-ratio: 16 / 9; position: relative;
+    }
+    .player-box video, .player-box iframe { width: 100%; height: 100%; border: 0; display: block; }
+    .empty-player {
+      height: 100%; display: flex; flex-direction: column; align-items: center;
+      justify-content: center; gap: 8px; color: var(--muted); padding: 20px; text-align: center;
+    }
+    .meta-card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 12px; padding: 18px; margin-top: 16px;
+    }
+    .meta-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; margin-bottom: 10px; }
+    .movie-title { font-size: 22px; font-weight: 800; }
+    .badge { background: var(--badge); color: #fff; font-size: 12px; font-weight: 600; padding: 4px 10px; border-radius: 6px; }
+    .meta-sub { color: var(--muted); font-size: 13.5px; display: flex; gap: 14px; flex-wrap: wrap; margin-bottom: 10px; }
+    .movie-desc { color: var(--muted); font-size: 14px; line-height: 1.5; }
+    .stars { color: var(--accent); }
+    .ep-section { margin-top: 20px; }
+    .ep-heading { font-size: 15px; font-weight: 700; margin-bottom: 12px; color: var(--heading); }
+    .ep-grid { display: flex; flex-wrap: wrap; gap: 8px; }
+    .ep-btn {
+      padding: 8px 14px; border-radius: 8px; background: var(--surface-2);
+      border: 1px solid var(--border); font-size: 13px; font-weight: 600;
+    }
+    .ep-btn:hover { border-color: var(--accent); }
+    .ep-btn.active { background: var(--accent); color: #111; border-color: var(--accent); }
+    .side-box { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 16px; }
+    .side-title { font-size: 16px; font-weight: 800; text-transform: uppercase; margin-bottom: 14px; }
+    .side-list { display: flex; flex-direction: column; gap: 12px; }
+    .side-item { display: flex; gap: 11px; align-items: center; }
+    .side-item img { width: 56px; height: 76px; object-fit: cover; border-radius: 6px; background: var(--surface-2); flex-shrink: 0; }
+    .side-name { font-size: 13.5px; font-weight: 700; margin-bottom: 3px; }
+    .side-badge { display: inline-block; background: var(--badge); font-size: 11px; padding: 2px 7px; border-radius: 5px; }
+    @media (max-width: 980px) { .watch-layout { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <a href="{{ url_for('index') }}" class="brand">CINEAI</a>
+    <div class="nav-actions">
+      <a href="{{ url_for('index') }}" class="btn">Trang chủ</a>
+      {% if user_name %}
+        <a href="{{ url_for('history') }}" class="btn">Lịch sử</a>
+        <a href="{{ url_for('favorites') }}" class="btn">Yêu thích</a>
+      {% endif %}
+      {% if is_admin %}
+        <a href="{{ url_for('admin', edit=movie.id) }}" class="btn btn-gold">Sửa phim / Thêm tập</a>
+      {% endif %}
+    </div>
+  </header>
+
+  {% set play_url = (active_episode.stream_url if active_episode and active_episode.stream_url else movie.video_url) or '' %}
+  {% set yt_id = extract_youtube_id(play_url) if play_url else '' %}
+
+  <main class="container">
+    <div class="watch-layout">
+      <div>
+        <div class="player-box">
+          {% if yt_id %}
+            <iframe src="https://www.youtube.com/embed/{{ yt_id }}?autoplay=1" allowfullscreen allow="autoplay; encrypted-media; fullscreen"></iframe>
+          {% elif play_url and (".mp4" in play_url or ".webm" in play_url or ".m3u8" in play_url) %}
+            <video controls autoplay playsinline src="{{ play_url }}"></video>
+          {% elif play_url %}
+            <iframe src="{{ play_url }}" allowfullscreen allow="autoplay; fullscreen"></iframe>
+          {% else %}
+            <div class="empty-player">
+              <strong>Chưa có link phát video</strong>
+              <span>Vào trang Admin để gắn link video hoặc thêm tập cho phim này.</span>
+            </div>
+          {% endif %}
+        </div>
+
+        <div class="meta-card">
+          <div class="meta-head">
+            <h1 class="movie-title">
+              {{ movie.title }}
+              {% if active_episode %}
+                <span style="color: var(--accent); font-size: 17px;">— {{ active_episode.title or ("Tập " ~ active_episode.ep_number) }}</span>
+              {% endif %}
+            </h1>
+            <span class="badge">{{ movie.badge_text }}</span>
+          </div>
+
+          <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:12px;">
+            {% if prev_ep %}<a class="btn" href="{{ url_for('watch_slug', slug=movie.slug or movie.id, ep=prev_ep.ep_number) }}">&lsaquo; Tập trước</a>{% endif %}
+            {% if next_ep %}<a class="btn btn-gold" href="{{ url_for('watch_slug', slug=movie.slug or movie.id, ep=next_ep.ep_number) }}">Tập tiếp &rsaquo;</a>{% endif %}
+            {% if user_name %}
+              <form method="POST" action="{{ url_for('toggle_favorite', movie_id=movie.id) }}" style="display:inline;">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+                <button type="submit" class="btn">{{ "♥ Đã yêu thích" if is_fav else "♡ Yêu thích" }}</button>
+              </form>
+            {% else %}
+              <a class="btn" href="{{ url_for('user_login') }}">♡ Đăng nhập để lưu yêu thích</a>
+            {% endif %}
+          </div>
+
+          <div class="meta-sub">
+            <span>Thể loại: <strong>{{ movie.genre or "Tổng hợp" }}</strong></span>
+            <span>Năm: <strong>{{ movie.release_year or 2026 }}</strong></span>
+            <span>Lượt xem: <strong>{{ movie.views or 0 }}</strong></span>
+            {% set stars = movie.rating or 5 %}
+            <span class="stars">{{ "★" * stars }}{{ "☆" * (5 - stars) }}</span>
+          </div>
+
+          {% if movie.description %}
+            <p class="movie-desc">{{ movie.description }}</p>
+          {% endif %}
+
+          <div class="ep-section">
+            <div class="ep-heading">Danh sách tập ({{ movie.episodes|length }} tập)</div>
+            <div class="ep-grid">
+              {% for ep in movie.episodes %}
+                <a href="{{ url_for('watch_slug', slug=movie.slug or movie.id, ep=ep.ep_number) }}"
+                   class="ep-btn {% if active_episode and active_episode.ep_number == ep.ep_number %}active{% endif %}">
+                  {{ ep.title or ("Tập " ~ ep.ep_number) }}
+                </a>
+              {% else %}
+                <span style="color: var(--muted); font-size: 13px;">Đang phát link chính của phim.</span>
+              {% endfor %}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <aside class="side-box">
+        <h2 class="side-title">Đề xuất cho bạn</h2>
+        <div class="side-list">
+          {% for item in related_movies %}
+            <a href="{{ url_for('watch_slug', slug=item.slug or item.id) }}" class="side-item">
+              <img src="{{ item.poster_url or item.banner_url or '' }}" alt="{{ item.title }}" loading="lazy" onerror="this.style.display='none'" />
+              <div>
+                <div class="side-name">{{ item.title }}</div>
+                <span class="side-badge">{{ item.badge_text }}</span>
+              </div>
+            </a>
+          {% endfor %}
+        </div>
+      </aside>
+    </div>
+  </main>
+</body>
+</html>
