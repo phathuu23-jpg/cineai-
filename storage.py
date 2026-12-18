@@ -79,3 +79,17 @@ def upload_file_to_cloudinary(file_obj: Any, resource_type: str = "auto") -> str
     if not _is_http_url(secure_url):
         raise RuntimeError("Tải file lên Cloudinary thành công nhưng không nhận được URL hợp lệ.")
     return secure_url
+
+
+def upload_path_to_cloudinary(path: str, resource_type: str = "auto") -> str:
+    """Tải file trên đĩa (do server tự tạo: video/ảnh AI) lên Cloudinary. Video lớn tự chia khúc."""
+    if not is_cloudinary_ready():
+        raise RuntimeError("Chưa cấu hình Cloudinary.")
+    if resource_type == "video":
+        res = cloudinary.uploader.upload_large(path, resource_type="video", folder="cineai/ai", chunk_size=20_000_000)
+    else:
+        res = cloudinary.uploader.upload(path, resource_type=resource_type, folder="cineai/ai")
+    url = (res.get("secure_url") or res.get("url") or "").strip()
+    if not _is_http_url(url):
+        raise RuntimeError("Cloudinary không trả về URL hợp lệ.")
+    return url

@@ -1,4 +1,5 @@
 import hmac
+import json
 import logging
 import math
 import os
@@ -8,6 +9,7 @@ import time
 import unicodedata
 from collections import defaultdict, deque
 from datetime import datetime, timedelta
+from types import SimpleNamespace
 from urllib.parse import urlparse
 
 from flask import (
@@ -20,6 +22,8 @@ from flask import (
     session,
     url_for,
     Response,
+    jsonify,
+    send_from_directory,
 )
 from sqlalchemy import case, func, inspect, text
 from werkzeug.middleware.proxy_fix import ProxyFix
@@ -30,6 +34,10 @@ from ai_video import (
     generate_video_with_ai,
     list_videos_with_descriptions,
 )
+import ai_engine
+import ai_pipeline
+import media_tools
+import recommender
 from storage import db, init_storage, is_cloudinary_ready, upload_file_to_cloudinary
 
 logging.basicConfig(level=logging.INFO)
@@ -188,7 +196,41 @@ class WatchHistory(db.Model):
     user_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=False, index=True)
     movie_id = db.Column(db.Integer, db.ForeignKey("movies.id"), nullable=False)
     ep_number = db.Column(db.Integer, nullable=True)
+    position = db.Column(db.Integer, nullable=True, default=0)  # giây đã xem (xem tiếp đúng chỗ)
     updated_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
+    movie = db.relationship("Movie", viewonly=True)
+
+
+class AIJob(db.Model):
+    """Công việc AI chạy nền: video review, phim AI, thumbnail."""
+
+    __tablename__ = "ai_jobs"
+
+    id = db.Column(db.Integer, primary_key=True)
+    kind = db.Column(db.String(30), nullable=False)
+    status = db.Column(db.String(20), nullable=False, default="queued")  # queued/running/done/error
+    progress = db.Column(db.Integer, nullable=False, default=0)
+    message = db.Column(db.String(600), nullable=True, default="")
+    params = db.Column(db.Text, nullable=True, default="{}")
+    result = db.Column(db.Text, nullable=True, default="{}")
+    cost = db.Column(db.Integer, nullable=False, default=0)  # số clip Veo dự kiến (để chặn vượt hạn mức/ngày)
+    movie_id = db.Column(db.Integer, nullable=True)
+    created_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow, index=True)
+    updated_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
+
+
+class LinkReport(db.Model):
+    """Khách báo link phim lỗi."""
+
+    __tablename__ = "link_reports"
+
+    id = db.Column(db.Integer, primary_key=True)
+    movie_id = db.Column(db.Integer, db.ForeignKey("movies.id"), nullable=False, index=True)
+    ep_number = db.Column(db.Integer, nullable=True)
+    user_id = db.Column(db.Integer, nullable=True)
+    note = db.Column(db.String(300), nullable=True, default="")
+    resolved = db.Column(db.Boolean, nullable=False, default=False)
+    created_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow, index=True)
     movie = db.relationship("Movie", viewonly=True)
 
 
@@ -268,7 +310,14 @@ def _ensure_schema() -> None:
             },
         )
 
-        changed = False
+        _add_missing_columns(
+            "watch_history",
+            {"position": "ALTER TABLE watch_history ADD COLUMN position INTEGER DEFAULT 0"},
+        )
+        # job đang chạy dở khi server khởi động lại -> đánh dấu lỗi để khỏi treo mãi
+        for j in AIJob.query.filter(AIJob.status.in_(["queued", "running"])).all():
+            j.status, j.message = "error", "Máy chủ khởi động lại khi đang xử lý. Hãy chạy lại."
+        changed = True
         for m in Movie.query.filter(db.or_(Movie.slug.is_(None), Movie.slug == "")).all():
             m.slug = _unique_slug(m.title, exclude_id=m.id)
             changed = True
@@ -573,7 +622,16 @@ def _build_home_context():
             .all()
         )
 
+    shown_ids = {m.id for m in recommended_movies}
+    try:
+        for_you = recommender.for_user(MODELS, user.id if user else None, limit=10, exclude_ids=shown_ids if not user else None)
+    except Exception:
+        log.exception("Recommender lỗi")
+        for_you = []
+
     return {
+        "for_you": for_you,
+        "for_you_title": "DÀNH CHO BẠN" if user else "ĐANG THỊNH HÀNH",
         "movies": latest,
         "latest_movies": latest,
         "recommended_movies": recommended_movies,
@@ -672,16 +730,16 @@ def _render_watch(movie: Movie):
         prev_ep = episodes[idx - 1] if idx > 0 else None
         next_ep = episodes[idx + 1] if idx < len(episodes) - 1 else None
 
-    related_movies = (
-        Movie.query.filter(Movie.id != movie.id)
-        .order_by(
-            (func.lower(Movie.genre) == (movie.genre or "").lower()).desc(),
-            Movie.is_recommended.desc(),
-            Movie.updated_at.desc(),
-        )
-        .limit(8)
-        .all()
-    )
+    try:
+        related_movies = recommender.related(MODELS, movie, limit=10)
+    except Exception:
+        log.exception("Recommender lỗi")
+        related_movies = []
+    resume_at = 0
+    if user:
+        h = WatchHistory.query.filter_by(user_id=user.id, movie_id=movie.id).first()
+        if h and h.position and (not requested_ep or h.ep_number == (active_episode.ep_number if active_episode else None)):
+            resume_at = int(h.position)
     return render_template(
         "watch.html",
         movie=movie,
@@ -690,6 +748,7 @@ def _render_watch(movie: Movie):
         is_fav=is_fav,
         prev_ep=prev_ep,
         next_ep=next_ep,
+        resume_at=resume_at,
     )
 
 
@@ -854,7 +913,10 @@ def toggle_favorite(movie_id: int):
     else:
         db.session.add(Favorite(user_id=user.id, movie_id=movie.id))
     db.session.commit()
-    return redirect(request.form.get("next_url") or url_for("watch_slug", slug=movie.slug or movie.id))
+    next_url = request.form.get("next_url") or ""
+    if not (next_url.startswith("/") and not next_url.startswith("//")):
+        next_url = url_for("watch_slug", slug=movie.slug or movie.id)
+    return redirect(next_url)
 
 
 @app.route("/account", methods=["GET", "POST"])
@@ -1025,7 +1087,7 @@ def _admin_page_url(page_number: int) -> str:
 app.jinja_env.globals["admin_page_url"] = _admin_page_url
 
 
-def _create_simple_movie(title, genre, description, video_url, poster_url):
+def _create_simple_movie(title, genre, description, video_url, poster_url, banner_url=""):
     new_movie = Movie(
         title=title,
         slug=_unique_slug(title),
@@ -1033,7 +1095,7 @@ def _create_simple_movie(title, genre, description, video_url, poster_url):
         description=description,
         video_url=video_url,
         poster_url=poster_url,
-        banner_url=poster_url,
+        banner_url=banner_url or poster_url,
         updated_at=datetime.utcnow(),
     )
     db.session.add(new_movie)
@@ -1042,7 +1104,26 @@ def _create_simple_movie(title, genre, description, video_url, poster_url):
         Episode(movie_id=new_movie.id, ep_number=1, title="Tập 1", stream_url=video_url)
     )
     db.session.commit()
+    recommender.invalidate()
     return new_movie
+
+
+def _create_movie_for_ai(title, genre, description, video_url, poster_url="", banner_url=""):
+    return _create_simple_movie(title, genre, description, video_url, poster_url, banner_url)
+
+
+MODELS = SimpleNamespace(Movie=Movie, Favorite=Favorite, WatchHistory=WatchHistory, ViewLog=ViewLog)
+AI_CTX = SimpleNamespace(
+    app=app, db=db, AIJob=AIJob, Movie=Movie, Episode=Episode, create_movie=_create_movie_for_ai
+)
+
+
+def _enqueue_job(kind: str, params: dict, cost: int = 0) -> AIJob:
+    job = AIJob(kind=kind, params=json.dumps(params, ensure_ascii=False), cost=cost)
+    db.session.add(job)
+    db.session.commit()
+    ai_pipeline.submit(AI_CTX, job.id)
+    return job
 
 
 @app.route("/admin", methods=["GET", "POST"])
@@ -1184,6 +1265,10 @@ def admin():
                 _sync_episodes_from_form(movie, request.form)
                 db.session.commit()
                 success = f"Đã lưu phim '{title}' ({movie.badge_text}) thành công!"
+                recommender.invalidate()
+                if not (movie.poster_url or "").strip():
+                    _enqueue_job("thumbnail", {"movie_id": movie.id, "apply": True, "source": "auto"})
+                    success += " Phim chưa có poster nên AI đang tự tạo thumbnail (xem tiến độ ở mục AI Studio)."
                 editing_movie = None
             except Exception as exc:
                 db.session.rollback()
@@ -1198,15 +1283,11 @@ def admin():
             try:
                 if not title or not prompt:
                     raise ValueError("Vui lòng nhập đầy đủ Tên phim/clip AI và Prompt mô tả.")
-                ai_result = generate_video_with_ai(prompt=prompt, title=title)
-                refined_ai_prompt = ai_result.get("refined_prompt", "")
-                video_url = (ai_result.get("video_url") or "").strip()
-                poster_url = (ai_result.get("poster_url") or "").strip()
-                if not _is_valid_media_url(video_url):
-                    raise RuntimeError("Không nhận được đường dẫn video hợp lệ từ AI.")
-                final_desc = description or f"{prompt} | Prompt tối ưu: {refined_ai_prompt}"
-                _create_simple_movie(title, genre, final_desc, video_url, poster_url)
-                success = f"Đã tạo video AI và lưu phim '{title}' vào kho!"
+                if not ai_engine.ai_available():
+                    raise RuntimeError("Chưa đặt GEMINI_API_KEY nên chưa tạo được video AI.")
+                job = _enqueue_job("movie", {"idea": f"{title}: {prompt}", "genre": genre, "scenes": 1}, cost=1)
+                flash("Đã đưa vào hàng đợi tạo video AI. Theo dõi tiến độ ở trang AI Studio.", "success")
+                return redirect(url_for("admin_ai", job=job.id))
             except Exception as exc:
                 db.session.rollback()
                 error = str(exc)
@@ -1305,8 +1386,10 @@ def admin_dashboard():
     )
     no_episode = [m for m in Movie.query.order_by(Movie.id.desc()).limit(200).all() if not m.episodes][:10]
 
+    open_reports = LinkReport.query.filter_by(resolved=False).order_by(LinkReport.id.desc()).limit(15).all()
     return render_template(
         "admin_dashboard.html",
+        open_reports=open_reports,
         stats=stats,
         chart=chart,
         max_count=max_count,
@@ -1363,6 +1446,316 @@ def admin_users():
     return render_template(
         "admin_users.html", users=users, total=total, page=page, pages=pages, uq=uq
     )
+
+
+# --------------------------------------------------------------------------- #
+# AI Studio (admin): video review, phim AI, thumbnail
+# --------------------------------------------------------------------------- #
+DAILY_VEO_LIMIT = int(os.getenv("AI_DAILY_VEO_CLIPS", "12"))
+DAILY_JOB_LIMIT = int(os.getenv("AI_DAILY_JOBS", "40"))
+
+
+def _job_dict(job: AIJob) -> dict:
+    try:
+        result = json.loads(job.result or "{}")
+    except ValueError:
+        result = {}
+    return {
+        "id": job.id,
+        "kind": job.kind,
+        "status": job.status,
+        "progress": job.progress,
+        "message": job.message or "",
+        "result": result,
+        "created_at": job.created_at.strftime("%d/%m %H:%M") if job.created_at else "",
+    }
+
+
+def _json_body() -> dict:
+    data = request.get_json(silent=True)
+    return data if isinstance(data, dict) else {}
+
+
+def _bool(v) -> bool:
+    return v in (True, "true", "1", 1, "on")
+
+
+@app.route("/admin/ai")
+def admin_ai():
+    guard = _require_admin()
+    if guard:
+        return guard
+    movies = Movie.query.order_by(Movie.updated_at.desc(), Movie.id.desc()).limit(300).all()
+    jobs = AIJob.query.order_by(AIJob.id.desc()).limit(12).all()
+    day_start = datetime.utcnow().replace(hour=0, minute=0, second=0, microsecond=0)
+    used = db.session.query(func.coalesce(func.sum(AIJob.cost), 0)).filter(AIJob.created_at >= day_start).scalar() or 0
+    return render_template(
+        "admin_ai.html",
+        movies=movies,
+        jobs=[_job_dict(j) for j in jobs],
+        ai_ready=ai_engine.ai_available(),
+        ffmpeg_ready=media_tools.ffmpeg_ok(),
+        cloud_ready=is_cloudinary_ready(),
+        veo_used=int(used),
+        veo_limit=DAILY_VEO_LIMIT,
+        focus_job=request.args.get("job", type=int),
+        no_poster_count=Movie.query.filter(db.or_(Movie.poster_url.is_(None), Movie.poster_url == "")).count(),
+        themes=list(media_tools.THEMES),
+    )
+
+
+@app.route("/admin/ai/start", methods=["POST"])
+def admin_ai_start():
+    if not _is_admin():
+        return jsonify(error="Cần đăng nhập admin."), 403
+    d = _json_body()
+    kind = d.get("kind")
+    if _too_many("ai_start", limit=30, window=3600):
+        return jsonify(error="Bạn bấm quá nhiều lần, thử lại sau."), 429
+
+    day_start = datetime.utcnow().replace(hour=0, minute=0, second=0, microsecond=0)
+    if AIJob.query.filter(AIJob.created_at >= day_start).count() >= DAILY_JOB_LIMIT:
+        return jsonify(error=f"Đã đạt giới hạn {DAILY_JOB_LIMIT} job AI/ngày (đổi bằng biến AI_DAILY_JOBS)."), 429
+    if AIJob.query.filter(AIJob.status.in_(["queued", "running"])).count() >= 3:
+        return jsonify(error="Đang có 3 job chờ/chạy. Hãy đợi xong rồi tạo tiếp."), 429
+
+    cost, params = 0, {}
+    if kind == "review":
+        movie_id = int(d.get("movie_id") or 0)
+        title = (d.get("title") or "").strip()
+        if not movie_id and not title:
+            return jsonify(error="Chọn một phim hoặc nhập tên phim cần review."), 400
+        seconds = max(15, min(int(d.get("seconds") or 45), 90))
+        use_veo = _bool(d.get("use_veo")) and ai_engine.ai_available()
+        params = {
+            "movie_id": movie_id or None, "title": title[:200], "genre": (d.get("genre") or "")[:100],
+            "description": (d.get("description") or "")[:1500], "tone": (d.get("tone") or "hào hứng")[:40],
+            "seconds": seconds, "use_veo": use_veo, "voice": _bool(d.get("voice", True)),
+            "theme": d.get("theme") if d.get("theme") in media_tools.THEMES else "gold",
+            "publish": _bool(d.get("publish")),
+        }
+        cost = max(3, min(ai_engine.MAX_SCENES, seconds // 8)) if use_veo else 0
+    elif kind == "movie":
+        idea = (d.get("idea") or "").strip()
+        if len(idea) < 10:
+            return jsonify(error="Hãy mô tả ý tưởng phim ít nhất 10 ký tự."), 400
+        if not ai_engine.ai_available():
+            return jsonify(error="Tạo phim AI cần GEMINI_API_KEY (Veo)."), 400
+        scenes = max(1, min(int(d.get("scenes") or 4), ai_engine.MAX_SCENES))
+        params = {"idea": idea[:1200], "genre": (d.get("genre") or "")[:100], "scenes": scenes}
+        cost = scenes
+    elif kind == "thumbnail":
+        movie_id = int(d.get("movie_id") or 0)
+        if not db.session.get(Movie, movie_id):
+            return jsonify(error="Không tìm thấy phim."), 404
+        params = {
+            "movie_id": movie_id, "apply": _bool(d.get("apply")),
+            "source": d.get("source") if d.get("source") in ("auto", "poster", "frame", "ai") else "auto",
+            "theme": d.get("theme") if d.get("theme") in media_tools.THEMES else "auto",
+        }
+    elif kind == "thumbnail_batch":
+        params = {"limit": 30}
+    else:
+        return jsonify(error="Loại job không hợp lệ."), 400
+
+    if cost and AIJob.query.with_entities(func.coalesce(func.sum(AIJob.cost), 0)).filter(AIJob.created_at >= day_start).scalar() + cost > DAILY_VEO_LIMIT:
+        return jsonify(error=f"Vượt hạn mức {DAILY_VEO_LIMIT} clip Veo/ngày (đổi bằng biến AI_DAILY_VEO_CLIPS)."), 429
+
+    _record_attempt("ai_start")
+    job = _enqueue_job(kind, params, cost)
+    return jsonify(job=_job_dict(job))
+
+
+@app.route("/admin/ai/job/<int:job_id>")
+def admin_ai_job(job_id: int):
+    if not _is_admin():
+        return jsonify(error="Cần đăng nhập admin."), 403
+    job = db.get_or_404(AIJob, job_id)
+    return jsonify(job=_job_dict(job))
+
+
+@app.route("/admin/ai/thumbnail/apply", methods=["POST"])
+def admin_ai_thumb_apply():
+    if not _is_admin():
+        return jsonify(error="Cần đăng nhập admin."), 403
+    d = _json_body()
+    movie = db.session.get(Movie, int(d.get("movie_id") or 0))
+    if not movie:
+        return jsonify(error="Không tìm thấy phim."), 404
+    for key in ("poster", "banner"):
+        url = (d.get(key) or "").strip()
+        if url and not (_is_valid_media_url(url) or url.startswith("/static/generated/")):
+            return jsonify(error="Đường dẫn ảnh không hợp lệ."), 400
+    if d.get("poster"):
+        movie.poster_url = d["poster"].strip()
+    if d.get("banner"):
+        movie.banner_url = d["banner"].strip()
+    movie.updated_at = datetime.utcnow()
+    db.session.commit()
+    return jsonify(ok=True)
+
+
+@app.route("/admin/ai/suggest-meta", methods=["POST"])
+def admin_ai_suggest_meta():
+    if not _is_admin():
+        return jsonify(error="Cần đăng nhập admin."), 403
+    d = _json_body()
+    try:
+        return jsonify(**ai_engine.suggest_metadata((d.get("title") or "")[:200], (d.get("genre") or "")[:100], (d.get("description") or "")[:1500]))
+    except Exception as exc:
+        return jsonify(error=str(exc)), 400
+
+
+@app.route("/admin/reports/<int:report_id>/resolve", methods=["POST"])
+def admin_report_resolve(report_id: int):
+    guard = _require_admin()
+    if guard:
+        return guard
+    rep_ = db.get_or_404(LinkReport, report_id)
+    rep_.resolved = True
+    db.session.commit()
+    return redirect(request.referrer or url_for("admin_dashboard"))
+
+
+# --------------------------------------------------------------------------- #
+# API công khai: gợi ý tìm kiếm, đề xuất, tiến độ xem, báo lỗi link
+# --------------------------------------------------------------------------- #
+_suggest_cache = {"ts": 0.0, "rows": []}
+
+
+def _suggest_rows():
+    now = time.time()
+    if now - _suggest_cache["ts"] > 60:
+        rows = db.session.query(Movie.id, Movie.title, Movie.slug, Movie.poster_url, Movie.banner_url, Movie.genre).limit(3000).all()
+        _suggest_cache["rows"] = [(r, _fold(r.title)) for r in rows]
+        _suggest_cache["ts"] = now
+    return _suggest_cache["rows"]
+
+
+@app.route("/api/search-suggest")
+def api_search_suggest():
+    q = _fold((request.args.get("q") or "").strip())
+    if len(q) < 2:
+        return jsonify(items=[])
+    starts, contains = [], []
+    for r, folded in _suggest_rows():
+        if folded.startswith(q):
+            starts.append(r)
+        elif q in folded:
+            contains.append(r)
+    items = [
+        {
+            "title": r.title,
+            "genre": r.genre or "",
+            "url": url_for("watch_slug", slug=r.slug or r.id),
+            "img": r.poster_url or r.banner_url or "",
+        }
+        for r in (starts + contains)[:8]
+    ]
+    return jsonify(items=items)
+
+
+@app.route("/api/recommend")
+def api_recommend():
+    user = _current_user()
+    movie_id = request.args.get("movie_id", type=int)
+    if movie_id:
+        movie = db.session.get(Movie, movie_id)
+        recs = recommender.related(MODELS, movie, limit=10) if movie else []
+    else:
+        recs = recommender.for_user(MODELS, user.id if user else None, limit=12)
+    return jsonify(items=[
+        {
+            "title": r["movie"].title,
+            "url": url_for("watch_slug", slug=r["movie"].slug or r["movie"].id),
+            "img": r["movie"].poster_url or r["movie"].banner_url or "",
+            "badge": r["movie"].badge_text,
+            "reason": r["reason"],
+        }
+        for r in recs
+    ])
+
+
+@app.route("/api/progress", methods=["POST"])
+def api_progress():
+    user = _current_user()
+    if not user:
+        return jsonify(ok=False), 401
+    d = _json_body()
+    movie_id = int(d.get("movie_id") or 0)
+    pos = max(0, min(int(float(d.get("position") or 0)), 86400))
+    hist = WatchHistory.query.filter_by(user_id=user.id, movie_id=movie_id).first()
+    if not hist:
+        return jsonify(ok=False), 404
+    hist.position = pos
+    hist.updated_at = datetime.utcnow()
+    db.session.commit()
+    return jsonify(ok=True)
+
+
+@app.route("/report/<int:movie_id>", methods=["POST"])
+def report_broken(movie_id: int):
+    movie = db.get_or_404(Movie, movie_id)
+    if _too_many("report", limit=5, window=3600):
+        flash("Bạn báo lỗi quá nhiều lần, thử lại sau.", "error")
+    else:
+        user = _current_user()
+        db.session.add(LinkReport(
+            movie_id=movie.id, ep_number=request.form.get("ep", type=int),
+            user_id=user.id if user else None, note=(request.form.get("note") or "")[:300],
+        ))
+        db.session.commit()
+        _record_attempt("report")
+        flash("Cảm ơn bạn! Admin sẽ kiểm tra link phim này sớm.", "success")
+    return redirect(url_for("watch_slug", slug=movie.slug or movie.id))
+
+
+# --------------------------------------------------------------------------- #
+# PWA (cài như app trên điện thoại)
+# --------------------------------------------------------------------------- #
+@app.route("/manifest.webmanifest")
+def manifest():
+    data = {
+        "name": "CINEAI - Xem Phim Online",
+        "short_name": "CINEAI",
+        "start_url": "/",
+        "display": "standalone",
+        "background_color": "#07090e",
+        "theme_color": "#07090e",
+        "lang": "vi",
+        "icons": [
+            {"src": "/icons/192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable"},
+            {"src": "/icons/512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable"},
+        ],
+    }
+    return Response(json.dumps(data), mimetype="application/manifest+json")
+
+
+@app.route("/icons/<int:size>.png")
+def pwa_icon(size: int):
+    from PIL import Image, ImageDraw
+
+    size = 192 if size <= 192 else 512
+    path = os.path.join(app.static_folder, "icons", f"{size}.png")
+    if not os.path.exists(path):
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        img = Image.new("RGB", (size, size), (7, 9, 14))
+        d = ImageDraw.Draw(img)
+        d.rounded_rectangle([size * 0.14, size * 0.14, size * 0.86, size * 0.86], radius=size * 0.18, fill=(245, 180, 0))
+        font = media_tools._font(media_tools.FONT_BOLD, int(size * 0.2))
+        tw = d.textlength("CINE", font=font)
+        d.text(((size - tw) / 2, size * 0.30), "CINE", font=font, fill=(17, 17, 17))
+        tw = d.textlength("AI", font=font)
+        d.text(((size - tw) / 2, size * 0.50), "AI", font=font, fill=(17, 17, 17))
+        img.save(path)
+    return send_from_directory(os.path.join(app.static_folder, "icons"), f"{size}.png", max_age=86400)
+
+
+@app.route("/sw.js")
+def service_worker():
+    resp = send_from_directory(app.static_folder, "sw.js", mimetype="application/javascript", max_age=0)
+    resp.headers["Service-Worker-Allowed"] = "/"
+    return resp
 
 
 # --------------------------------------------------------------------------- #
