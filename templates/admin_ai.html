@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="vi"><head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover"/><title>AI Studio - CINEAI</title>
+{% include '_admin_style.html' %}
+<style>
+  .tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:18px}
+  .tab{padding:9px 14px;border-radius:999px;border:1px solid var(--border);background:var(--card);color:var(--muted);font-weight:700;font-size:13.5px;cursor:pointer}
+  .tab.active{background:var(--accent);color:#111;border-color:var(--accent)}
+  .pane{display:none}.pane.active{display:block}
+  .grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+  label{display:block;font-size:12.5px;color:var(--muted);margin:10px 0 5px;font-weight:600}
+  input[type=text],input[type=number],textarea,select{width:100%}
+  textarea{min-height:84px;resize:vertical}
+  .chk{display:flex;gap:8px;align-items:center;margin:10px 0;font-size:13.5px;color:var(--text)}
+  .chk input{width:18px;height:18px}
+  .status-row{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:18px}
+  .pill{padding:5px 11px;border-radius:999px;font-size:12px;font-weight:700;border:1px solid var(--border)}
+  .pill.ok{background:rgba(22,163,74,.18);color:#86efac;border-color:rgba(22,163,74,.45)}
+  .pill.no{background:rgba(220,38,38,.15);color:#fca5a5;border-color:rgba(220,38,38,.4)}
+  .job{border:1px solid var(--border);border-radius:10px;padding:12px;margin-bottom:10px;background:var(--card-2)}
+  .job-top{display:flex;justify-content:space-between;gap:8px;font-size:13px;flex-wrap:wrap}
+  .progress{height:8px;border-radius:99px;background:rgba(255,255,255,.08);overflow:hidden;margin:9px 0 6px}
+  .progress i{display:block;height:100%;background:var(--accent);transition:width .4s}
+  .job.error .progress i{background:var(--red)}.job.done .progress i{background:var(--green)}
+  .result video{width:100%;max-width:340px;border-radius:10px;margin-top:8px;background:#000}
+  .result img{max-width:100%;border-radius:8px;margin-top:8px;border:1px solid var(--border)}
+  .thumbs{display:flex;gap:12px;flex-wrap:wrap;align-items:flex-start}
+  .thumbs img{max-height:220px}
+  .script{font-size:13px;color:var(--muted);line-height:1.55;margin-top:8px;white-space:pre-wrap}
+  .warn{font-size:12.5px;color:#fcd34d;margin-top:8px}
+  @media(max-width:700px){.grid2{grid-template-columns:1fr}.tab{flex:1 1 45%;text-align:center}}
+</style></head>
+<body><div class="wrap">
+{% set admin_title = "AI Studio" %}{% include '_admin_nav.html' %}
+
+<div class="status-row">
+  <span class="pill {{ 'ok' if ai_ready else 'no' }}">Gemini API: {{ 'đã cấu hình' if ai_ready else 'CHƯA có GEMINI_API_KEY' }}</span>
+  <span class="pill {{ 'ok' if ffmpeg_ready else 'no' }}">ffmpeg: {{ 'sẵn sàng' if ffmpeg_ready else 'chưa cài' }}</span>
+  <span class="pill {{ 'ok' if cloud_ready else 'no' }}">Cloudinary: {{ 'sẵn sàng' if cloud_ready else 'chưa cấu hình (file lưu tạm trên server)' }}</span>
+  <span class="pill ok">Clip Veo hôm nay: {{ veo_used }}/{{ veo_limit }}</span>
+</div>
+
+<div class="tabs" id="tabs">
+  <button class="tab active" data-pane="p-review">🎬 Video review</button>
+  <button class="tab" data-pane="p-movie">🎞️ Phim AI</button>
+  <button class="tab" data-pane="p-thumb">🖼️ Thumbnail</button>
+  <button class="tab" data-pane="p-meta">✍️ Mô tả AI</button>
+</div>
+
+<div class="pane panel active" id="p-review">
+  <div class="panel-title">Tạo video review (dọc 9:16 cho TikTok/Reels/Shorts)</div>
+  <div class="grid2">
+    <div><label>Chọn phim trong kho</label>
+      <select id="rv_movie"><option value="">— hoặc nhập tay bên dưới —</option>
+        {% for m in movies %}<option value="{{ m.id }}">{{ m.title }}</option>{% endfor %}</select></div>
+    <div><label>Giọng điệu</label>
+      <select id="rv_tone"><option>hào hứng</option><option>hài hước</option><option>nghiêm túc, sâu sắc</option><option>kịch tính, giật gân</option></select></div>
+  </div>
+  <div class="grid2">
+    <div><label>Tên phim (nếu không chọn ở trên)</label><input type="text" id="rv_title"/></div>
+    <div><label>Thể loại</label><input type="text" id="rv_genre"/></div>
+  </div>
+  <label>Mô tả/nội dung chính (AI chỉ review dựa trên phần này, không bịa thêm)</label><textarea id="rv_desc"></textarea>
+  <div class="grid2">
+    <div><label>Thời lượng (giây): <b id="rv_sec_v">45</b></label><input type="range" id="rv_sec" min="15" max="90" step="5" value="45" style="width:100%"/></div>
+    <div><label>Phong cách màu</label><select id="rv_theme">{% for t in themes %}<option>{{ t }}</option>{% endfor %}</select></div>
+  </div>
+  <label class="chk"><input type="checkbox" id="rv_voice" checked/> Có giọng đọc AI (cần Gemini)</label>
+  <label class="chk"><input type="checkbox" id="rv_veo"/> Dùng Veo quay từng cảnh (đẹp hơn nhưng tốn tiền, tính vào hạn mức clip)</label>
+  <label class="chk"><input type="checkbox" id="rv_pub"/> Tự đăng video review lên kho phim (thể loại “Review AI”)</label>
+  <button class="btn btn-gold" id="rv_go">Tạo video review</button>
+  {% if not ai_ready %}<p class="warn">Chưa có GEMINI_API_KEY: vẫn dựng được video review dạng slideshow từ poster + kịch bản mẫu, nhưng không có giọng đọc/ảnh AI.</p>{% endif %}
+</div>
+
+<div class="pane panel" id="p-movie">
+  <div class="panel-title">Tạo phim ngắn bằng AI (Veo ghép nhiều cảnh 16:9)</div>
+  <label>Ý tưởng phim</label><textarea id="mv_idea" placeholder="Vd: Một cô gái mở tiệm cà phê trên tàu hỏa xuyên Việt, gặp lại người bạn cũ sau 10 năm..."></textarea>
+  <div class="grid2">
+    <div><label>Thể loại</label><input type="text" id="mv_genre" placeholder="Tình cảm, Hành động..."/></div>
+    <div><label>Số cảnh (mỗi cảnh ~8s, tối đa 6)</label><input type="number" id="mv_scenes" min="1" max="6" value="3"/></div>
+  </div>
+  <button class="btn btn-gold" id="mv_go" {% if not ai_ready %}disabled{% endif %}>Tạo phim AI</button>
+  <p class="warn">Mỗi cảnh Veo mất 1–5 phút và tốn phí API. Phim xong sẽ tự đăng vào kho kèm poster/banner tự tạo.</p>
+</div>
+
+<div class="pane panel" id="p-thumb">
+  <div class="panel-title">Tự động tạo thumbnail đẹp</div>
+  <div class="grid2">
+    <div><label>Phim</label><select id="th_movie">{% for m in movies %}<option value="{{ m.id }}">{{ m.title }}</option>{% endfor %}</select></div>
+    <div><label>Nguồn ảnh nền</label><select id="th_src">
+      <option value="auto">Tự chọn tốt nhất</option><option value="poster">Dùng ảnh hiện có</option>
+      <option value="frame">Khung hình đẹp nhất trong video</option><option value="ai">Ảnh AI (Imagen)</option></select></div>
+  </div>
+  <label>Phong cách</label><select id="th_theme"><option value="auto">Tự chọn</option>{% for t in themes %}<option>{{ t }}</option>{% endfor %}</select>
+  <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px">
+    <button class="btn btn-gold" id="th_go">Tạo xem trước</button>
+    <button class="btn" id="th_batch">Tạo cho tất cả phim thiếu poster ({{ no_poster_count }})</button>
+  </div>
+</div>
+
+<div class="pane panel" id="p-meta">
+  <div class="panel-title">AI viết lại mô tả &amp; gợi ý thể loại</div>
+  <div class="grid2">
+    <div><label>Tên phim</label><input type="text" id="mt_title"/></div>
+    <div><label>Thể loại hiện tại</label><input type="text" id="mt_genre"/></div>
+  </div>
+  <label>Mô tả hiện có</label><textarea id="mt_desc"></textarea>
+  <button class="btn btn-gold" id="mt_go" {% if not ai_ready %}disabled{% endif %}>Gợi ý</button>
+  <div class="script" id="mt_out"></div>
+</div>
+
+<div class="panel">
+  <div class="panel-title">Tiến độ &amp; kết quả</div>
+  <div id="jobs">
+    {% for j in jobs %}<div class="job {{ j.status }}" data-id="{{ j.id }}" data-kind="{{ j.kind }}"></div>{% else %}<p class="muted" id="nojobs">Chưa có job nào.</p>{% endfor %}
+  </div>
+</div>
+</div>
+
+<script>
+const CSRF = {{ csrf_token()|tojson }};
+const initialJobs = {{ jobs|tojson }};
+const focusJob = {{ focus_job|tojson }};
+const $ = (id) => document.getElementById(id);
+const KIND = {review:"Video review", movie:"Phim AI", thumbnail:"Thumbnail", thumbnail_batch:"Thumbnail hàng loạt"};
+const STATUS = {queued:"Đang chờ", running:"Đang chạy", done:"Xong", error:"Lỗi"};
+
+document.querySelectorAll(".tab").forEach(t => t.addEventListener("click", () => {
+  document.querySelectorAll(".tab,.pane").forEach(x => x.classList.remove("active"));
+  t.classList.add("active"); $(t.dataset.pane).classList.add("active");
+}));
+$("rv_sec").addEventListener("input", e => $("rv_sec_v").textContent = e.target.value);
+
+async function api(url, body) {
+  const r = await fetch(url, {method:"POST", headers:{"Content-Type":"application/json","X-CSRF-Token":CSRF}, body: JSON.stringify(body||{})});
+  const d = await r.json().catch(() => ({error:"Máy chủ trả về dữ liệu lỗi."}));
+  if (!r.ok) throw new Error(d.error || "Lỗi không xác định");
+  return d;
+}
+function esc(s){return String(s||"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+
+function renderJob(j) {
+  let el = document.querySelector(`.job[data-id="${j.id}"]`);
+  if (!el) {
+    const none = $("nojobs"); if (none) none.remove();
+    el = document.createElement("div"); el.dataset.id = j.id; $("jobs").prepend(el);
+  }
+  el.className = "job " + j.status; el.dataset.kind = j.kind;
+  let html = `<div class="job-top"><b>#${j.id} · ${KIND[j.kind]||j.kind}</b><span>${STATUS[j.status]||j.status} · ${esc(j.created_at)}</span></div>
+    <div class="progress"><i style="width:${j.progress}%"></i></div><div class="muted" style="font-size:12.5px">${esc(j.message)}</div>`;
+  if (j.status === "done" && j.result) {
+    const r = j.result;
+    html += `<div class="result">`;
+    if (r.video_url) html += `<video controls playsinline preload="metadata" src="${esc(r.video_url)}"></video>`;
+    if (r.script) {
+      const sc = (r.script.scenes||[]).map((s,i)=>`${i+1}. ${s.caption||""} — ${s.narration||""}`).join("\n");
+      html += `<div class="script"><b>${esc(r.script.hook||r.script.title||"")}</b>\n${esc(sc)}\n${esc((r.script.hashtags||[]).join(" "))}</div>`;
+    }
+    if (r.mode) html += `<div class="muted" style="font-size:12px;margin-top:6px">Chế độ dựng: ${esc(r.mode)}</div>`;
+    if (r.movie_id) html += `<div style="margin-top:8px"><a class="btn" href="/watch/${r.movie_id}">Xem phim vừa đăng</a></div>`;
+    if (r.banner && r.poster) {
+      html += `<div class="thumbs"><img src="${esc(r.banner)}" alt="banner"/><img src="${esc(r.poster)}" alt="poster" style="max-height:260px"/></div>
+        <div class="muted" style="font-size:12px;margin-top:6px">Nguồn nền: ${esc(r.source)} · phong cách ${esc(r.theme)}</div>`;
+      if (r.applied) html += `<p style="color:#86efac;font-size:13px;margin-top:6px">Đã áp dụng cho phim.</p>`;
+      else html += `<button class="btn btn-green" style="margin-top:8px" data-apply="${j.id}">Dùng ảnh này cho phim</button>`;
+    }
+    if (typeof r.count === "number") html += `<p style="margin-top:6px">Đã tạo thumbnail cho ${r.count}${r.total?`/${r.total}`:""} phim.</p>`;
+    html += `</div>`;
+  }
+  el.innerHTML = html; el._job = j;
+  const ap = el.querySelector("[data-apply]");
+  if (ap) ap.onclick = async () => {
+    const th = j.result.movie_id || (window.__thumbMovie && window.__thumbMovie[j.id]);
+    try { await api("/admin/ai/thumbnail/apply", {movie_id: th, poster: j.result.poster, banner: j.result.banner}); ap.outerHTML = '<span style="color:#86efac">Đã áp dụng!</span>'; }
+    catch(e){ alert(e.message); }
+  };
+}
+
+const polling = new Set();
+function poll(id) {
+  if (polling.has(id)) return; polling.add(id);
+  const tick = async () => {
+    try {
+      const r = await fetch(`/admin/ai/job/${id}`); const d = await r.json();
+      renderJob(d.job);
+      if (d.job.status === "queued" || d.job.status === "running") return setTimeout(tick, 3000);
+    } catch(e) { return setTimeout(tick, 6000); }
+    polling.delete(id);
+  };
+  tick();
+}
+async function start(body, btn, extra) {
+  btn.disabled = true;
+  try { const d = await api("/admin/ai/start", body); if (extra) extra(d.job); renderJob(d.job); poll(d.job.id); }
+  catch(e) { alert(e.message); } finally { btn.disabled = false; }
+}
+
+$("rv_go").onclick = (e) => start({kind:"review", movie_id:$("rv_movie").value, title:$("rv_title").value, genre:$("rv_genre").value,
+  description:$("rv_desc").value, tone:$("rv_tone").value, seconds:$("rv_sec").value, theme:$("rv_theme").value,
+  voice:$("rv_voice").checked, use_veo:$("rv_veo").checked, publish:$("rv_pub").checked}, e.target);
+$("mv_go").onclick = (e) => start({kind:"movie", idea:$("mv_idea").value, genre:$("mv_genre").value, scenes:$("mv_scenes").value}, e.target);
+window.__thumbMovie = {};
+$("th_go").onclick = (e) => start({kind:"thumbnail", movie_id:$("th_movie").value, source:$("th_src").value, theme:$("th_theme").value, apply:false}, e.target,
+  (job) => { window.__thumbMovie[job.id] = $("th_movie").value; });
+$("th_batch").onclick = (e) => { if (confirm("Tạo và áp dụng thumbnail cho tất cả phim chưa có poster?")) start({kind:"thumbnail_batch"}, e.target); };
+$("mt_go").onclick = async (e) => {
+  e.target.disabled = true; $("mt_out").textContent = "Đang nghĩ...";
+  try {
+    const d = await api("/admin/ai/suggest-meta", {title:$("mt_title").value, genre:$("mt_genre").value, description:$("mt_desc").value});
+    $("mt_out").textContent = d.description + "\n\nThể loại gợi ý: " + (d.genres||[]).join(", ");
+  } catch(err) { $("mt_out").textContent = err.message; } finally { e.target.disabled = false; }
+};
+
+initialJobs.slice().reverse().forEach(j => { renderJob(j); if (j.status==="queued"||j.status==="running") poll(j.id); });
+if (focusJob) poll(focusJob);
+</script></body></html>

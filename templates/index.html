@@ -2,7 +2,13 @@
 <html lang="vi">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#07090e" />
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <link rel="apple-touch-icon" href="/icons/192.png" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="description" content="CINEAI - Xem phim online Vietsub, Thuyết minh, cập nhật tập mới mỗi ngày." />
   <title>CINEAI - Xem Phim Online</title>
   <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-6351562966547292"
@@ -203,10 +209,69 @@
       .main-grid { grid-template-columns: 1fr; }
       .rank-box { border-left: none; padding-left: 0; border-top: 1px dashed rgba(255,255,255,0.16); padding-top: 24px; }
     }
-    @media (max-width: 600px) {
-      .carousel-track { grid-auto-columns: 82%; }
-      .latest-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .suggest-box { position: relative; flex: 1; max-width: 360px; }
+    .suggest-box .search-box { max-width: none; }
+    .suggest-list {
+      display: none; position: absolute; left: 0; right: 0; top: calc(100% + 6px); z-index: 70;
+      background: var(--surface); border: 1px solid var(--border); border-radius: 10px;
+      overflow: hidden; box-shadow: 0 12px 28px rgba(0,0,0,0.5);
     }
+    .suggest-list.open { display: block; }
+    .suggest-item { display: flex; gap: 10px; align-items: center; padding: 8px 10px; }
+    .suggest-item:hover, .suggest-item:focus { background: var(--surface-2); }
+    .suggest-item img { width: 36px; height: 50px; object-fit: cover; border-radius: 5px; background: var(--surface-2); }
+    .suggest-item small { color: var(--muted); display: block; font-size: 11.5px; }
+    .reason {
+      position: absolute; left: 6px; right: 6px; bottom: 6px; z-index: 2;
+      background: rgba(0,0,0,0.72); color: #ffd36b; font-size: 10.5px; font-weight: 600;
+      padding: 3px 7px; border-radius: 5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .row-scroll {
+      display: grid; grid-auto-flow: column; grid-auto-columns: calc((100% - 5 * 14px) / 6);
+      gap: 14px; overflow-x: auto; scroll-snap-type: x proximity; scrollbar-width: none;
+      -webkit-overflow-scrolling: touch; margin-bottom: 34px; padding-bottom: 2px;
+    }
+    .row-scroll::-webkit-scrollbar { display: none; }
+    .row-scroll > * { scroll-snap-align: start; }
+
+    .bottom-nav { display: none; }
+    body { padding-bottom: env(safe-area-inset-bottom, 0); }
+    .topbar { padding-top: calc(12px + env(safe-area-inset-top, 0px)); }
+
+    @media (max-width: 1024px) { .row-scroll { grid-auto-columns: calc((100% - 3 * 14px) / 4); } }
+    @media (max-width: 600px) {
+      .topbar { padding: calc(8px + env(safe-area-inset-top, 0px)) 12px 8px; gap: 8px; }
+      .topbar .suggest-box { order: 3; flex: 1 1 100%; max-width: none; }
+      .brand { font-size: 18px; }
+      .menu-btn { width: 44px; height: 44px; }
+      .btn-gold, .btn-ghost { min-height: 40px; }
+      .search-box input { padding: 10px 12px; font-size: 16px; } /* 16px: iOS không tự zoom khi gõ */
+      .container { padding: 14px 12px calc(84px + env(safe-area-inset-bottom, 0px)); }
+      .filter-bar { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: 0 -12px 16px; padding: 0 12px 2px; }
+      .filter-bar::-webkit-scrollbar { display: none; }
+      .chip { flex: 0 0 auto; padding: 9px 14px; font-size: 13px; }
+      .section-title { font-size: 17px; margin-bottom: 12px; }
+      .carousel-track { grid-auto-columns: 84%; gap: 12px; scroll-snap-type: x mandatory; margin: 0 -12px; padding: 0 12px; }
+      .carousel-track .rec-card { scroll-snap-align: center; }
+      .carousel-next { display: none; }
+      .latest-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 10px; }
+      .row-scroll { grid-auto-columns: 38%; gap: 10px; margin: 0 -12px 28px; padding: 0 12px; }
+      .rank-item img { width: 52px; height: 70px; }
+      .poster-title { font-size: 13.5px; }
+      .drawer { height: 100dvh; overflow-y: auto; padding-bottom: calc(24px + env(safe-area-inset-bottom, 0px)); }
+      .bottom-nav {
+        display: grid; grid-template-columns: repeat(5, 1fr); position: fixed; left: 0; right: 0; bottom: 0; z-index: 40;
+        background: rgba(10,14,22,0.96); backdrop-filter: blur(10px); border-top: 1px solid var(--border);
+        padding: 6px 4px calc(6px + env(safe-area-inset-bottom, 0px));
+      }
+      .bottom-nav a, .bottom-nav button {
+        background: none; border: none; color: var(--muted); font: inherit; font-size: 10.5px; font-weight: 600;
+        display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 0; min-height: 48px; cursor: pointer;
+      }
+      .bottom-nav .ico { font-size: 20px; line-height: 1; }
+      .bottom-nav .on { color: var(--accent); }
+    }
+    @media (hover: none) { .poster-card:active { transform: scale(0.98); } }
   </style>
 </head>
 <body>
@@ -237,7 +302,7 @@
     <div class="drawer-divider"></div>
     {% if is_admin %}
       <a href="{{ url_for('admin') }}" class="drawer-link">Quản trị phim (Admin)</a>
-      <a href="{{ url_for('ai_studio') }}" class="drawer-link">AI Studio</a>
+      <a href="{{ url_for('admin_ai') }}" class="drawer-link">AI Studio (tạo video/phim)</a>
       <a href="{{ url_for('logout') }}" class="drawer-link">Đăng xuất Admin</a>
     {% else %}
       <a href="{{ url_for('login') }}" class="drawer-link">Đăng nhập Admin</a>
@@ -250,13 +315,16 @@
       <a href="{{ url_for('index') }}" class="brand">CINEAI</a>
     </div>
 
-    <form method="GET" action="{{ url_for('index') }}" class="search-box">
+    <div class="suggest-box">
+    <form method="GET" action="{{ url_for('index') }}" class="search-box" id="searchForm">
       {% if selected_genre %}
         <input type="hidden" name="genre" value="{{ selected_genre }}" />
       {% endif %}
-      <input type="text" name="q" value="{{ search_q or '' }}" placeholder="Tìm tên phim, Vietsub, Thuyết Minh..." />
+      <input type="search" name="q" id="searchInput" value="{{ search_q or '' }}" placeholder="Tìm tên phim, Vietsub, Thuyết Minh..." autocomplete="off" enterkeyhint="search" />
       <button type="submit" class="btn-gold">Tìm</button>
     </form>
+    <div class="suggest-list" id="suggestList"></div>
+    </div>
 
     <div class="auth-area">
       {% if is_admin or user_name %}
@@ -273,7 +341,7 @@
         {% if is_admin %}
           <a href="{{ url_for('admin_dashboard') }}" class="dropdown-item">Dashboard</a>
           <a href="{{ url_for('admin') }}" class="dropdown-item">Quản trị phim</a>
-          <a href="{{ url_for('ai_studio') }}" class="dropdown-item">AI Studio</a>
+          <a href="{{ url_for('admin_ai') }}" class="dropdown-item">AI Studio</a>
           <div class="dropdown-divider"></div>
           <a href="{{ url_for('logout') }}" class="dropdown-item">Thoát Admin</a>
         {% else %}
@@ -333,6 +401,24 @@
             <div class="poster-title">{{ m.title }}</div>
           </a>
         {% endif %}{% endfor %}
+      </div>
+    {% endif %}
+
+    {% if for_you and not search_q %}
+      <h2 class="section-title orange" id="foryou">{{ for_you_title }}</h2>
+      <div class="row-scroll">
+        {% for r in for_you %}{% set m = r.movie %}
+          {% set yt_id = extract_youtube_id(m.video_url or '') if m.video_url else '' %}
+          {% set fallback_img = ('https://img.youtube.com/vi/' ~ yt_id ~ '/hqdefault.jpg') if yt_id else '' %}
+          <a href="{{ url_for('watch_slug', slug=m.slug or m.id) }}" class="poster-card">
+            <div class="poster-thumb">
+              <span class="badge">{{ m.badge_text }}</span>
+              <img class="movie-art" data-title="{{ m.title }}" data-mode="poster" src="{{ m.poster_url or m.banner_url or fallback_img }}" alt="{{ m.title }}" loading="lazy" />
+              <span class="reason">{{ r.reason }}</span>
+            </div>
+            <div class="poster-title">{{ m.title }}</div>
+          </a>
+        {% endfor %}
       </div>
     {% endif %}
 
@@ -408,6 +494,18 @@
     </div>
   </main>
 
+  <nav class="bottom-nav" aria-label="Điều hướng nhanh">
+    <a href="{{ url_for('index') }}" class="{% if not search_q and not selected_genre %}on{% endif %}"><span class="ico">&#127968;</span>Trang chủ</a>
+    <button type="button" id="navSearch"><span class="ico">&#128269;</span>Tìm kiếm</button>
+    <a href="{{ url_for('index') }}#foryou"><span class="ico">&#10024;</span>Đề xuất</a>
+    {% if user_name %}
+      <a href="{{ url_for('favorites') }}"><span class="ico">&#9829;</span>Yêu thích</a>
+    {% else %}
+      <a href="{{ url_for('user_login') }}"><span class="ico">&#128100;</span>Đăng nhập</a>
+    {% endif %}
+    <button type="button" id="navMenu"><span class="ico">&#9776;</span>Menu</button>
+  </nav>
+
   <script>
     function escapeXml(str) {
       return String(str || "").replace(/[<>&'"]/g, (ch) => ({
@@ -482,6 +580,49 @@
     if (openDrawer) openDrawer.addEventListener("click", () => setDrawer(true));
     if (closeDrawer) closeDrawer.addEventListener("click", () => setDrawer(false));
     if (drawerBackdrop) drawerBackdrop.addEventListener("click", () => setDrawer(false));
+
+    const navMenu = document.getElementById("navMenu");
+    if (navMenu) navMenu.addEventListener("click", () => setDrawer(true));
+    const searchInput = document.getElementById("searchInput");
+    const navSearch = document.getElementById("navSearch");
+    if (navSearch && searchInput) navSearch.addEventListener("click", () => {
+      window.scrollTo({ top: 0, behavior: "smooth" }); setTimeout(() => searchInput.focus(), 250);
+    });
+
+    // Gợi ý tìm kiếm khi gõ
+    const suggestList = document.getElementById("suggestList");
+    let suggestTimer = null, suggestSeq = 0;
+    function esc(s) { return String(s || "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])); }
+    if (searchInput && suggestList) {
+      searchInput.addEventListener("input", () => {
+        clearTimeout(suggestTimer);
+        const q = searchInput.value.trim();
+        if (q.length < 2) { suggestList.classList.remove("open"); return; }
+        suggestTimer = setTimeout(async () => {
+          const seq = ++suggestSeq;
+          try {
+            const r = await fetch("/api/search-suggest?q=" + encodeURIComponent(q));
+            const d = await r.json();
+            if (seq !== suggestSeq) return;
+            suggestList.innerHTML = d.items.map((it) =>
+              `<a class="suggest-item" href="${esc(it.url)}"><img src="${esc(it.img)}" alt="" onerror="this.style.visibility='hidden'" /><span>${esc(it.title)}<small>${esc(it.genre)}</small></span></a>`
+            ).join("");
+            suggestList.classList.toggle("open", d.items.length > 0);
+          } catch (e) { /* mất mạng: bỏ qua, vẫn tìm bằng nút Tìm */ }
+        }, 200);
+      });
+      document.addEventListener("click", (e) => { if (!e.target.closest(".suggest-box")) suggestList.classList.remove("open"); });
+    }
+
+    if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});
+    let deferredInstall = null;
+    window.addEventListener("beforeinstallprompt", (e) => {
+      e.preventDefault(); deferredInstall = e;
+      const a = document.createElement("a");
+      a.href = "#"; a.className = "drawer-link"; a.style.color = "var(--accent)"; a.textContent = "📲 Cài CINEAI lên điện thoại";
+      a.addEventListener("click", async (ev) => { ev.preventDefault(); deferredInstall.prompt(); deferredInstall = null; a.remove(); });
+      const drawer = document.getElementById("sideDrawer"); if (drawer) drawer.insertBefore(a, drawer.children[1]);
+    });
 
     const loginMenuBtn = document.getElementById("loginMenuBtn");
     const loginDropdown = document.getElementById("loginDropdown");

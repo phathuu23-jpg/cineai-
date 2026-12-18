@@ -2,7 +2,10 @@
 <html lang="vi">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#07090e" />
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <link rel="apple-touch-icon" href="/icons/192.png" />
   <title>{{ movie.title }} - CINEAI</title>
   {% set meta_desc = (movie.description or ('Xem phim ' ~ movie.title ~ ' ' ~ movie.audio_tags ~ ' online miễn phí tại CINEAI.'))[:155] %}
   <meta name="description" content="{{ meta_desc }}" />
@@ -82,7 +85,41 @@
     .side-item img { width: 56px; height: 76px; object-fit: cover; border-radius: 6px; background: var(--surface-2); flex-shrink: 0; }
     .side-name { font-size: 13.5px; font-weight: 700; margin-bottom: 3px; }
     .side-badge { display: inline-block; background: var(--badge); font-size: 11px; padding: 2px 7px; border-radius: 5px; }
+    .side-reason { display: block; color: #ffd36b; font-size: 11px; margin-top: 4px; }
+    .flash { padding: 10px 14px; border-radius: 8px; margin-bottom: 14px; font-size: 13.5px; background: rgba(22,163,74,.18); border: 1px solid rgba(22,163,74,.45); color: #86efac; }
+    .flash.error { background: rgba(220,38,38,.18); border-color: rgba(220,38,38,.45); color: #fca5a5; }
+    .next-overlay {
+      display: none; position: absolute; inset: 0; background: rgba(0,0,0,0.78); z-index: 5;
+      align-items: center; justify-content: center; flex-direction: column; gap: 14px; text-align: center; padding: 16px;
+    }
+    .next-overlay.show { display: flex; }
+    .report-box { margin-top: 16px; font-size: 13px; color: var(--muted); }
+    .report-box summary { cursor: pointer; padding: 8px 0; }
+    .report-box form { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+    .report-box input { flex: 1; min-width: 160px; padding: 10px 12px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface-2); color: var(--text); font-size: 16px; }
+    .topbar { padding-top: calc(12px + env(safe-area-inset-top, 0px)); }
+    .action-row { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
     @media (max-width: 980px) { .watch-layout { grid-template-columns: 1fr; } }
+    @media (max-width: 600px) {
+      .topbar { padding: calc(8px + env(safe-area-inset-top, 0px)) 12px 8px; }
+      .brand { font-size: 18px; }
+      .nav-actions { gap: 6px; }
+      .nav-actions .btn { padding: 9px 11px; font-size: 12.5px; }
+      .container { padding: 0 0 calc(40px + env(safe-area-inset-bottom, 0px)); }
+      /* Trình phát dính đầu màn hình, kéo xuống đọc mô tả/chọn tập vẫn thấy video */
+      .player-box { position: sticky; top: calc(env(safe-area-inset-top, 0px) + 50px); z-index: 15; border-radius: 0; border-left: 0; border-right: 0; }
+      .watch-layout { gap: 14px; }
+      .meta-card { margin: 12px; padding: 14px; border-radius: 12px; }
+      .movie-title { font-size: 18px; }
+      .action-row { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: 0 -14px 12px; padding: 0 14px; }
+      .action-row::-webkit-scrollbar { display: none; }
+      .action-row .btn, .action-row form { flex: 0 0 auto; }
+      .btn { min-height: 42px; display: inline-flex; align-items: center; }
+      .ep-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); gap: 8px; max-height: 260px; overflow-y: auto; }
+      .ep-btn { text-align: center; padding: 11px 6px; }
+      .side-box { margin: 0 12px; }
+      .side-item img { width: 62px; height: 84px; }
+    }
   </style>
 </head>
 <body>
@@ -104,13 +141,25 @@
   {% set yt_id = extract_youtube_id(play_url) if play_url else '' %}
 
   <main class="container">
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% for cat, msg in messages %}<div class="flash {{ 'error' if cat == 'error' else '' }}" style="margin:12px;">{{ msg }}</div>{% endfor %}
+    {% endwith %}
     <div class="watch-layout">
       <div>
-        <div class="player-box">
+        <div class="player-box" id="playerBox">
           {% if yt_id %}
             <iframe src="https://www.youtube.com/embed/{{ yt_id }}?autoplay=1" allowfullscreen allow="autoplay; encrypted-media; fullscreen"></iframe>
           {% elif play_url and (".mp4" in play_url or ".webm" in play_url or ".m3u8" in play_url) %}
-            <video controls autoplay playsinline src="{{ play_url }}"></video>
+            <video id="mainVideo" controls autoplay playsinline preload="metadata" src="{{ play_url }}"></video>
+            {% if next_ep %}
+            <div class="next-overlay" id="nextOverlay">
+              <div>Tập tiếp theo sau <b id="nextCount">5</b>s</div>
+              <div style="display:flex;gap:8px;">
+                <a class="btn btn-gold" href="{{ url_for('watch_slug', slug=movie.slug or movie.id, ep=next_ep.ep_number) }}">Xem ngay</a>
+                <button type="button" class="btn" id="nextCancel">Ở lại</button>
+              </div>
+            </div>
+            {% endif %}
           {% elif play_url %}
             <iframe src="{{ play_url }}" allowfullscreen allow="autoplay; fullscreen"></iframe>
           {% else %}
@@ -132,7 +181,7 @@
             <span class="badge">{{ movie.badge_text }}</span>
           </div>
 
-          <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:12px;">
+          <div class="action-row">
             {% if prev_ep %}<a class="btn" href="{{ url_for('watch_slug', slug=movie.slug or movie.id, ep=prev_ep.ep_number) }}">&lsaquo; Tập trước</a>{% endif %}
             {% if next_ep %}<a class="btn btn-gold" href="{{ url_for('watch_slug', slug=movie.slug or movie.id, ep=next_ep.ep_number) }}">Tập tiếp &rsaquo;</a>{% endif %}
             {% if user_name %}
@@ -170,18 +219,29 @@
               {% endfor %}
             </div>
           </div>
+
+          <details class="report-box">
+            <summary>⚠️ Phim lỗi / không xem được? Báo cho admin</summary>
+            <form method="POST" action="{{ url_for('report_broken', movie_id=movie.id) }}">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+              {% if active_episode %}<input type="hidden" name="ep" value="{{ active_episode.ep_number }}" />{% endif %}
+              <input type="text" name="note" maxlength="300" placeholder="Mô tả ngắn (vd: không có tiếng, đứng hình...)" />
+              <button type="submit" class="btn">Gửi báo lỗi</button>
+            </form>
+          </details>
         </div>
       </div>
 
       <aside class="side-box">
         <h2 class="side-title">Đề xuất cho bạn</h2>
         <div class="side-list">
-          {% for item in related_movies %}
+          {% for r in related_movies %}{% set item = r.movie %}
             <a href="{{ url_for('watch_slug', slug=item.slug or item.id) }}" class="side-item">
               <img src="{{ item.poster_url or item.banner_url or '' }}" alt="{{ item.title }}" loading="lazy" onerror="this.style.display='none'" />
               <div>
                 <div class="side-name">{{ item.title }}</div>
                 <span class="side-badge">{{ item.badge_text }}</span>
+                <span class="side-reason">{{ r.reason }}</span>
               </div>
             </a>
           {% endfor %}
@@ -189,5 +249,50 @@
       </aside>
     </div>
   </main>
+  <script>
+    (function () {
+      const CSRF = {{ csrf_token()|tojson }};
+      const MOVIE_ID = {{ movie.id }};
+      const LOGGED_IN = {{ 'true' if user_name else 'false' }};
+      const RESUME_AT = {{ resume_at or 0 }};
+      const NEXT_URL = {{ (url_for('watch_slug', slug=movie.slug or movie.id, ep=next_ep.ep_number) if next_ep else '')|tojson }};
+      const v = document.getElementById("mainVideo");
+      if (v) {
+        if (RESUME_AT > 5) {
+          v.addEventListener("loadedmetadata", () => { if (RESUME_AT < v.duration - 10) v.currentTime = RESUME_AT; }, { once: true });
+        }
+        let lastSent = 0;
+        function save(force) {
+          if (!LOGGED_IN || !v.currentTime) return;
+          const now = Date.now();
+          if (!force && now - lastSent < 15000) return;
+          lastSent = now;
+          fetch("/api/progress", { method: "POST", keepalive: true,
+            headers: { "Content-Type": "application/json", "X-CSRF-Token": CSRF },
+            body: JSON.stringify({ movie_id: MOVIE_ID, position: v.ended ? 0 : v.currentTime }) }).catch(() => {});
+        }
+        v.addEventListener("timeupdate", () => save(false));
+        v.addEventListener("pause", () => save(true));
+        document.addEventListener("visibilitychange", () => { if (document.hidden) save(true); });
+        window.addEventListener("pagehide", () => save(true));
+
+        const overlay = document.getElementById("nextOverlay");
+        if (overlay && NEXT_URL) {
+          let timer = null;
+          v.addEventListener("ended", () => {
+            save(true);
+            let n = 5; overlay.classList.add("show");
+            document.getElementById("nextCount").textContent = n;
+            timer = setInterval(() => {
+              n -= 1; document.getElementById("nextCount").textContent = n;
+              if (n <= 0) { clearInterval(timer); location.href = NEXT_URL; }
+            }, 1000);
+          });
+          document.getElementById("nextCancel").addEventListener("click", () => { clearInterval(timer); overlay.classList.remove("show"); });
+        }
+      }
+      if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});
+    })();
+  </script>
 </body>
 </html>

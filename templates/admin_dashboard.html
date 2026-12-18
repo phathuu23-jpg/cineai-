@@ -50,6 +50,16 @@
   </div>
 </div>
 
+<div class="panel">
+  <div class="panel-title">Báo lỗi link phim ({{ open_reports|length }})</div>
+  {% for r in open_reports %}
+    <div style="display:flex;justify-content:space-between;gap:10px;align-items:center;margin-bottom:10px;flex-wrap:wrap;">
+      <span><a href="{{ url_for('admin', edit=r.movie_id) }}">{{ r.movie.title if r.movie else 'Phim đã xóa' }}</a>{% if r.ep_number %} · tập {{ r.ep_number }}{% endif %} <span class="muted">· {{ r.created_at.strftime('%d/%m %H:%M') }}{% if r.note %} · “{{ r.note }}”{% endif %}</span></span>
+      <form method="POST" action="{{ url_for('admin_report_resolve', report_id=r.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/><button class="btn btn-green">Đã sửa</button></form>
+    </div>
+  {% else %}<p class="muted">Không có báo lỗi nào. 🎉</p>{% endfor %}
+</div>
+
 <div class="two">
   <div class="panel">
     <div class="panel-title">Phim chưa có poster</div>
