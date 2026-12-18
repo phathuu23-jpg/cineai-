@@ -46,7 +46,10 @@ def _font(path: str, size: int) -> ImageFont.FreeTypeFont:
 
 
 def _run(cmd: list[str], timeout: int = 300) -> subprocess.CompletedProcess:
-    res = subprocess.run(cmd, capture_output=True, timeout=timeout)
+    try:
+        res = subprocess.run(cmd, capture_output=True, timeout=timeout)
+    except subprocess.TimeoutExpired as exc:
+        raise RuntimeError(f"ffmpeg chạy quá {timeout}s (máy chủ yếu hoặc file quá nặng).") from exc
     if res.returncode != 0:
         tail = res.stderr.decode("utf-8", "ignore")[-600:]
         raise RuntimeError(f"ffmpeg lỗi: {tail}")
@@ -279,6 +282,7 @@ def build_scene_clip(
     size: tuple[int, int] = (720, 1280),
     audio: str | None = None,
     fps: int = 25,
+    kenburns: bool = True,
 ) -> str:
     """Tạo 1 clip chuẩn hóa (h264 + aac 24kHz mono) từ nền ảnh (zoom nhẹ) hoặc nền video + lớp chữ + tiếng."""
     w, h = size
@@ -287,6 +291,9 @@ def build_scene_clip(
     cmd = ["ffmpeg", "-y"]
     if is_video:
         cmd += ["-stream_loop", "-1", "-i", bg]
+        vf = f"[0:v]scale={w}:{h}:force_original_aspect_ratio=increase,crop={w}:{h},fps={fps},setsar=1[bgv]"
+    elif not kenburns:  # chế độ an toàn: ảnh tĩnh, không zoompan (nhẹ RAM, hầu như không thể lỗi)
+        cmd += ["-loop", "1", "-framerate", str(fps), "-i", bg]
         vf = f"[0:v]scale={w}:{h}:force_original_aspect_ratio=increase,crop={w}:{h},fps={fps},setsar=1[bgv]"
     else:
         cmd += ["-loop", "1", "-i", bg]
@@ -321,12 +328,13 @@ def build_scene_clip(
 def normalize_clip(src: str, out_path: str, size: tuple[int, int] = (1280, 720), fps: int = 25) -> str:
     """Chuẩn hóa clip Veo (có/không có tiếng) về cùng định dạng để ghép không lỗi."""
     w, h = size
+    audio_ok = has_audio(src)
     cmd = ["ffmpeg", "-y", "-i", src]
-    if not has_audio(src):
+    if not audio_ok:
         cmd += ["-f", "lavfi", "-i", "anullsrc=r=24000:cl=mono"]
     cmd += [
         "-vf", f"scale={w}:{h}:force_original_aspect_ratio=increase,crop={w}:{h},fps={fps},setsar=1,format=yuv420p",
-        "-map", "0:v:0", "-map", "0:a:0" if has_audio(src) else "1:a:0", "-shortest",
+        "-map", "0:v:0", "-map", "0:a:0" if audio_ok else "1:a:0", "-shortest",
         "-c:v", "libx264", "-preset", "veryfast", "-crf", "23", "-c:a", "aac", "-ar", "24000", "-ac", "1",
         "-movflags", "+faststart", out_path,
     ]
@@ -344,7 +352,12 @@ def concat_clips(clips: Iterable[str], out_path: str) -> str:
             fh.write(f"file '{os.path.abspath(c)}'\n")
         list_path = fh.name
     try:
-        _run(["ffmpeg", "-y", "-f", "concat", "-safe", "0", "-i", list_path, "-c", "copy", "-movflags", "+faststart", out_path], timeout=240)
+        try:
+            _run(["ffmpeg", "-y", "-f", "concat", "-safe", "0", "-i", list_path, "-c", "copy", "-movflags", "+faststart", out_path], timeout=300)
+        except Exception:  # thông số các clip lệch nhau -> mã hóa lại cho chắc chắn ghép được
+            log.warning("concat copy lỗi, mã hóa lại toàn bộ")
+            _run(["ffmpeg", "-y", "-f", "concat", "-safe", "0", "-i", list_path, "-c:v", "libx264", "-preset", "veryfast", "-crf", "23",
+                  "-pix_fmt", "yuv420p", "-c:a", "aac", "-ar", "24000", "-ac", "1", "-movflags", "+faststart", out_path], timeout=900)
     finally:
         os.unlink(list_path)
     return out_path

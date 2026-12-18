@@ -7,4 +7,4 @@ RUN pip install --no-cache-dir -r requirements.txt
 COPY . .
 ENV PYTHONUNBUFFERED=1
 # 1 worker + nhiều thread: job AI chạy nền trong cùng tiến trình, tiến độ lưu DB nên vẫn xem được từ mọi request
-CMD gunicorn app:app --bind 0.0.0.0:${PORT:-10000} --workers 1 --threads 8 --timeout 120
+CMD gunicorn app:app --bind 0.0.0.0:${PORT:-10000} --workers 1 --threads 8 --timeout 120 --graceful-timeout 60 --access-logfile -

@@ -1460,6 +1460,17 @@ def _job_dict(job: AIJob) -> dict:
         result = json.loads(job.result or "{}")
     except ValueError:
         result = {}
+    try:
+        params = json.loads(job.params or "{}")
+    except ValueError:
+        params = {}
+    label = params.get("title") or params.get("idea") or ""
+    if not label and params.get("movie_id"):
+        mv = db.session.get(Movie, int(params["movie_id"]))
+        label = mv.title if mv else ""
+    now = datetime.utcnow()
+    end = job.updated_at if job.status in ("done", "error", "cancelled") else now
+    elapsed = int((end - job.created_at).total_seconds()) if job.created_at and end else 0
     return {
         "id": job.id,
         "kind": job.kind,
@@ -1467,8 +1478,22 @@ def _job_dict(job: AIJob) -> dict:
         "progress": job.progress,
         "message": job.message or "",
         "result": result,
+        "label": str(label)[:80],
+        "elapsed": max(0, elapsed),
         "created_at": job.created_at.strftime("%d/%m %H:%M") if job.created_at else "",
     }
+
+
+def _reap_stale_jobs() -> None:
+    """Job đang 'chạy' nhưng thread đã chết (server restart/crash) và không cập nhật > 12 phút -> đánh dấu lỗi để khỏi treo mãi."""
+    limit = datetime.utcnow() - timedelta(minutes=12)
+    changed = False
+    for j in AIJob.query.filter(AIJob.status.in_(["queued", "running"]), AIJob.updated_at < limit).all():
+        if not ai_pipeline.is_pending(j.id):
+            j.status, j.message, j.updated_at = "error", "Job bị gián đoạn (máy chủ khởi động lại hoặc thread dừng). Bấm 'Chạy lại'.", datetime.utcnow()
+            changed = True
+    if changed:
+        db.session.commit()
 
 
 def _json_body() -> dict:
@@ -1485,8 +1510,9 @@ def admin_ai():
     guard = _require_admin()
     if guard:
         return guard
+    _reap_stale_jobs()
     movies = Movie.query.order_by(Movie.updated_at.desc(), Movie.id.desc()).limit(300).all()
-    jobs = AIJob.query.order_by(AIJob.id.desc()).limit(12).all()
+    jobs = AIJob.query.order_by(AIJob.id.desc()).limit(40).all()
     day_start = datetime.utcnow().replace(hour=0, minute=0, second=0, microsecond=0)
     used = db.session.query(func.coalesce(func.sum(AIJob.cost), 0)).filter(AIJob.created_at >= day_start).scalar() or 0
     return render_template(
@@ -1604,6 +1630,91 @@ def admin_ai_suggest_meta():
         return jsonify(**ai_engine.suggest_metadata((d.get("title") or "")[:200], (d.get("genre") or "")[:100], (d.get("description") or "")[:1500]))
     except Exception as exc:
         return jsonify(error=str(exc)), 400
+
+
+@app.route("/admin/ai/jobs")
+def admin_ai_jobs():
+    """Danh sách job mới nhất (giao diện hỏi định kỳ để cập nhật tiến độ trực tiếp)."""
+    if not _is_admin():
+        return jsonify(error="Cần đăng nhập admin."), 403
+    _reap_stale_jobs()
+    jobs = AIJob.query.order_by(AIJob.id.desc()).limit(40).all()
+    day_start = datetime.utcnow().replace(hour=0, minute=0, second=0, microsecond=0)
+    used = db.session.query(func.coalesce(func.sum(AIJob.cost), 0)).filter(AIJob.created_at >= day_start).scalar() or 0
+    stats = {
+        "active": sum(1 for j in jobs if j.status in ("queued", "running")),
+        "done": AIJob.query.filter(AIJob.status == "done", AIJob.created_at >= day_start).count(),
+        "error": AIJob.query.filter(AIJob.status == "error", AIJob.created_at >= day_start).count(),
+        "today": AIJob.query.filter(AIJob.created_at >= day_start).count(),
+        "veo_used": int(used), "veo_limit": DAILY_VEO_LIMIT, "job_limit": DAILY_JOB_LIMIT,
+    }
+    return jsonify(jobs=[_job_dict(j) for j in jobs], stats=stats)
+
+
+@app.route("/admin/ai/job/<int:job_id>/cancel", methods=["POST"])
+def admin_ai_job_cancel(job_id: int):
+    if not _is_admin():
+        return jsonify(error="Cần đăng nhập admin."), 403
+    job = db.get_or_404(AIJob, job_id)
+    if job.status in ("queued", "running"):
+        job.status, job.message, job.updated_at = "cancelled", "Đã hủy theo yêu cầu.", datetime.utcnow()
+        db.session.commit()
+    return jsonify(job=_job_dict(job))
+
+
+@app.route("/admin/ai/job/<int:job_id>/retry", methods=["POST"])
+def admin_ai_job_retry(job_id: int):
+    if not _is_admin():
+        return jsonify(error="Cần đăng nhập admin."), 403
+    old = db.get_or_404(AIJob, job_id)
+    if old.status in ("queued", "running"):
+        return jsonify(error="Job này đang chạy."), 400
+    if AIJob.query.filter(AIJob.status.in_(["queued", "running"])).count() >= 3:
+        return jsonify(error="Đang có 3 job chờ/chạy. Hãy đợi xong rồi chạy lại."), 429
+    day_start = datetime.utcnow().replace(hour=0, minute=0, second=0, microsecond=0)
+    if old.cost and AIJob.query.with_entities(func.coalesce(func.sum(AIJob.cost), 0)).filter(AIJob.created_at >= day_start).scalar() + old.cost > DAILY_VEO_LIMIT:
+        return jsonify(error=f"Vượt hạn mức {DAILY_VEO_LIMIT} clip Veo/ngày."), 429
+    try:
+        params = json.loads(old.params or "{}")
+    except ValueError:
+        params = {}
+    job = _enqueue_job(old.kind, params, old.cost or 0)
+    return jsonify(job=_job_dict(job))
+
+
+@app.route("/admin/ai/job/<int:job_id>/delete", methods=["POST"])
+def admin_ai_job_delete(job_id: int):
+    if not _is_admin():
+        return jsonify(error="Cần đăng nhập admin."), 403
+    job = db.get_or_404(AIJob, job_id)
+    if job.status in ("queued", "running"):
+        return jsonify(error="Hãy hủy job trước khi xóa."), 400
+    db.session.delete(job)
+    db.session.commit()
+    return jsonify(ok=True)
+
+
+@app.route("/admin/ai/jobs/clear", methods=["POST"])
+def admin_ai_jobs_clear():
+    if not _is_admin():
+        return jsonify(error="Cần đăng nhập admin."), 403
+    n = AIJob.query.filter(AIJob.status.in_(["done", "error", "cancelled"])).delete(synchronize_session=False)
+    db.session.commit()
+    return jsonify(ok=True, deleted=n)
+
+
+@app.route("/admin/ai/diagnose", methods=["POST"])
+def admin_ai_diagnose():
+    """Nút 'Kiểm tra AI': thử gọi Gemini thật + kiểm tra tên 4 model, không tốn phí tạo ảnh/video."""
+    if not _is_admin():
+        return jsonify(error="Cần đăng nhập admin."), 403
+    if _too_many("ai_diag", limit=20, window=600):
+        return jsonify(error="Bạn bấm quá nhiều lần, thử lại sau."), 429
+    _record_attempt("ai_diag")
+    data = ai_engine.diagnose()
+    data["ffmpeg"] = media_tools.ffmpeg_ok()
+    data["cloudinary"] = is_cloudinary_ready()
+    return jsonify(data)
 
 
 @app.route("/admin/reports/<int:report_id>/resolve", methods=["POST"])
