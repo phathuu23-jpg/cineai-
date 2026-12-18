@@ -2,133 +2,210 @@
 <html lang="vi"><head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover"/><title>AI Studio - CINEAI</title>
 {% include '_admin_style.html' %}
 <style>
-  .tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:18px}
-  .tab{padding:9px 14px;border-radius:999px;border:1px solid var(--border);background:var(--card);color:var(--muted);font-weight:700;font-size:13.5px;cursor:pointer}
-  .tab.active{background:var(--accent);color:#111;border-color:var(--accent)}
-  .pane{display:none}.pane.active{display:block}
+  .studio{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:22px;align-items:start}
+  .col-sticky{position:sticky;top:14px}
+  .hero{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:14px;margin-bottom:18px}
+  .kpi{position:relative;overflow:hidden;background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:15px 16px;box-shadow:var(--shadow)}
+  .kpi b{display:block;font-size:26px;line-height:1.1}.kpi span{color:var(--muted);font-size:12.5px}
+  .kpi.live b{color:var(--blue)}.kpi.ok b{color:#4ade80}.kpi.bad b{color:#f87171}
+  .meter{height:6px;border-radius:99px;background:rgba(255,255,255,.08);margin-top:9px;overflow:hidden}.meter i{display:block;height:100%;background:linear-gradient(90deg,#ffcc33,#f5a000);border-radius:99px}
+  .pills{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:18px}
+  .pill{padding:6px 12px;border-radius:999px;font-size:12px;font-weight:700;border:1px solid var(--border);display:inline-flex;gap:6px;align-items:center}
+  .pill::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}
+  .pill.ok{background:rgba(22,163,74,.14);color:#86efac;border-color:rgba(22,163,74,.4)}
+  .pill.no{background:rgba(220,38,38,.13);color:#fca5a5;border-color:rgba(220,38,38,.38)}
+  .tabs{display:flex;gap:6px;margin-bottom:16px;padding:5px;background:var(--card-2);border:1px solid var(--border);border-radius:14px;overflow-x:auto}
+  .tab{flex:1 0 auto;padding:10px 14px;border-radius:10px;border:none;background:transparent;color:var(--muted);font-weight:700;font-size:13.5px;cursor:pointer;white-space:nowrap;transition:.15s}
+  .tab:hover{color:var(--text)}.tab.active{background:var(--accent);color:#111;box-shadow:0 4px 14px rgba(245,180,0,.3)}
+  .pane{display:none}.pane.active{display:block;animation:fade .25s}
+  @keyframes fade{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
   .grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
-  label{display:block;font-size:12.5px;color:var(--muted);margin:10px 0 5px;font-weight:600}
+  label{display:block;font-size:12.5px;color:var(--muted);margin:12px 0 6px;font-weight:600}
   input[type=text],input[type=number],textarea,select{width:100%}
-  textarea{min-height:84px;resize:vertical}
-  .chk{display:flex;gap:8px;align-items:center;margin:10px 0;font-size:13.5px;color:var(--text)}
-  .chk input{width:18px;height:18px}
-  .status-row{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:18px}
-  .pill{padding:5px 11px;border-radius:999px;font-size:12px;font-weight:700;border:1px solid var(--border)}
-  .pill.ok{background:rgba(22,163,74,.18);color:#86efac;border-color:rgba(22,163,74,.45)}
-  .pill.no{background:rgba(220,38,38,.15);color:#fca5a5;border-color:rgba(220,38,38,.4)}
-  .job{border:1px solid var(--border);border-radius:10px;padding:12px;margin-bottom:10px;background:var(--card-2)}
-  .job-top{display:flex;justify-content:space-between;gap:8px;font-size:13px;flex-wrap:wrap}
-  .progress{height:8px;border-radius:99px;background:rgba(255,255,255,.08);overflow:hidden;margin:9px 0 6px}
-  .progress i{display:block;height:100%;background:var(--accent);transition:width .4s}
-  .job.error .progress i{background:var(--red)}.job.done .progress i{background:var(--green)}
-  .result video{width:100%;max-width:340px;border-radius:10px;margin-top:8px;background:#000}
-  .result img{max-width:100%;border-radius:8px;margin-top:8px;border:1px solid var(--border)}
-  .thumbs{display:flex;gap:12px;flex-wrap:wrap;align-items:flex-start}
-  .thumbs img{max-height:220px}
-  .script{font-size:13px;color:var(--muted);line-height:1.55;margin-top:8px;white-space:pre-wrap}
-  .warn{font-size:12.5px;color:#fcd34d;margin-top:8px}
-  @media(max-width:700px){.grid2{grid-template-columns:1fr}.tab{flex:1 1 45%;text-align:center}}
+  textarea{min-height:90px;resize:vertical}
+  .hint{font-size:12px;color:var(--muted);margin-top:6px}
+  .switch{display:flex;gap:12px;align-items:flex-start;padding:11px 13px;border:1px solid var(--border);border-radius:12px;margin-top:10px;background:var(--card-2);cursor:pointer;transition:border-color .15s}
+  .switch:hover{border-color:rgba(245,180,0,.45)}
+  .switch input{width:18px;height:18px;margin-top:2px;accent-color:var(--accent)}
+  .switch b{display:block;font-size:13.5px}.switch small{color:var(--muted);font-size:12px}
+  .themes{display:flex;gap:10px;flex-wrap:wrap}
+  .theme{cursor:pointer}.theme input{position:absolute;opacity:0;pointer-events:none}
+  .theme span{display:flex;align-items:center;gap:8px;padding:8px 14px;border-radius:999px;border:1.5px solid var(--border);font-size:13px;font-weight:700;background:var(--card-2);transition:.15s}
+  .theme span i{width:14px;height:14px;border-radius:50%;display:block}
+  .theme input:checked+span{border-color:var(--accent);box-shadow:0 0 0 3px rgba(245,180,0,.18)}
+  .estimate{display:flex;gap:14px;flex-wrap:wrap;font-size:12.5px;color:var(--muted);margin:14px 0 4px;padding:10px 13px;border-radius:12px;background:rgba(96,165,250,.08);border:1px dashed rgba(96,165,250,.35)}
+  .estimate b{color:var(--text)}
+  .actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px;align-items:center}
+  .btn-lg{padding:12px 20px;font-size:14px;border-radius:12px}
+  .warn{font-size:12.5px;color:#fcd34d;margin-top:10px;padding:10px 12px;border-radius:10px;background:rgba(252,211,77,.08);border:1px solid rgba(252,211,77,.25)}
+  .search-mini{margin-bottom:6px}
+  /* feed */
+  .feed-head{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+  .chips{display:flex;gap:6px;flex-wrap:wrap}
+  .chip{padding:6px 12px;border-radius:999px;border:1px solid var(--border);background:var(--card-2);color:var(--muted);font-size:12.5px;font-weight:700;cursor:pointer}
+  .chip.active{background:rgba(245,180,0,.16);color:var(--accent);border-color:rgba(245,180,0,.5)}
+  #jobs{display:flex;flex-direction:column;gap:12px;max-height:calc(100vh - 210px);overflow:auto;padding-right:4px}
+  .job{border:1px solid var(--border);border-radius:14px;padding:14px;background:var(--card-2);transition:border-color .2s}
+  .job.running{border-color:rgba(96,165,250,.55)}.job.error{border-color:rgba(220,38,38,.5)}.job.done{border-color:rgba(22,163,74,.4)}
+  .job-top{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}
+  .job-title{font-weight:800;font-size:14px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  .job-sub{font-size:12px;color:var(--muted);margin-top:2px;max-width:280px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .badge{padding:3px 10px;border-radius:99px;font-size:11.5px;font-weight:800;white-space:nowrap}
+  .b-queued{background:rgba(148,163,184,.18);color:#cbd5e1}.b-running{background:rgba(96,165,250,.18);color:#93c5fd}
+  .b-done{background:rgba(22,163,74,.2);color:#86efac}.b-error{background:rgba(220,38,38,.2);color:#fca5a5}.b-cancelled{background:rgba(148,163,184,.18);color:#94a3b8}
+  .progress{height:8px;border-radius:99px;background:rgba(255,255,255,.08);overflow:hidden;margin:11px 0 7px}
+  .progress i{display:block;height:100%;background:linear-gradient(90deg,#60a5fa,#a78bfa);border-radius:99px;transition:width .5s}
+  .job.running .progress i{background:linear-gradient(90deg,#60a5fa,#a78bfa,#60a5fa);background-size:200% 100%;animation:flow 1.6s linear infinite}
+  @keyframes flow{to{background-position:-200% 0}}
+  .job.error .progress i{background:var(--red)}.job.done .progress i{background:var(--green)}.job.cancelled .progress i{background:#64748b}
+  .msg{font-size:12.5px;color:var(--muted);word-break:break-word}
+  .errbox{margin-top:8px;padding:10px 12px;border-radius:10px;background:rgba(220,38,38,.1);border:1px solid rgba(220,38,38,.35);font-size:12.5px;color:#fecaca;word-break:break-word}
+  .fix{display:block;margin-top:6px;color:#fde68a}
+  .job-actions{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+  .btn-sm{padding:6px 11px;font-size:12px;border-radius:8px}
+  .result video{width:100%;max-width:300px;border-radius:12px;margin-top:10px;background:#000;display:block}
+  .result img{max-width:100%;border-radius:10px;border:1px solid var(--border)}
+  .thumbs{display:flex;gap:12px;flex-wrap:wrap;align-items:flex-start;margin-top:10px}.thumbs img{max-height:200px}
+  .facts{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}.fact{font-size:11.5px;padding:3px 9px;border-radius:99px;background:rgba(255,255,255,.06);color:var(--muted)}
+  details{margin-top:9px;font-size:12.5px}summary{cursor:pointer;color:var(--accent);font-weight:700}
+  .script{font-size:12.5px;color:var(--muted);line-height:1.6;margin-top:6px;white-space:pre-wrap}
+  .warnlist{margin:6px 0 0 16px;color:#fcd34d;font-size:12px;line-height:1.55}
+  .empty{padding:30px 10px;text-align:center;color:var(--muted);font-size:13.5px}
+  /* diagnose */
+  .diag{margin-top:12px;display:none}.diag.show{display:block}
+  .diag table{font-size:13px}.ok-t{color:#86efac}.bad-t{color:#fca5a5}
+  #toasts{position:fixed;right:16px;bottom:16px;display:flex;flex-direction:column;gap:8px;z-index:50}
+  .toast{padding:11px 16px;border-radius:12px;background:#1b2538;border:1px solid var(--border);box-shadow:var(--shadow);font-size:13.5px;max-width:340px;animation:fade .25s}
+  .toast.err{border-color:rgba(220,38,38,.6);color:#fecaca}.toast.ok{border-color:rgba(22,163,74,.6);color:#bbf7d0}
+  @media(max-width:1000px){.studio{grid-template-columns:1fr}.col-sticky{position:static}#jobs{max-height:none}}
+  @media(max-width:700px){.grid2{grid-template-columns:1fr}}
 </style></head>
 <body><div class="wrap">
 {% set admin_title = "AI Studio" %}{% include '_admin_nav.html' %}
 
-<div class="status-row">
+<div class="hero">
+  <div class="kpi live"><b id="k_active">0</b><span>Đang chạy / chờ</span></div>
+  <div class="kpi ok"><b id="k_done">0</b><span>Hoàn tất hôm nay</span></div>
+  <div class="kpi bad"><b id="k_error">0</b><span>Lỗi hôm nay</span></div>
+  <div class="kpi"><b><span id="k_veo" style="color:inherit;font-size:inherit">{{ veo_used }}</span><small style="font-size:14px;color:var(--muted)"> / {{ veo_limit }}</small></b><span>Clip Veo hôm nay</span><div class="meter"><i id="k_veo_bar" style="width:{{ (veo_used / veo_limit * 100) if veo_limit else 0 }}%"></i></div></div>
+</div>
+
+<div class="pills">
   <span class="pill {{ 'ok' if ai_ready else 'no' }}">Gemini API: {{ 'đã cấu hình' if ai_ready else 'CHƯA có GEMINI_API_KEY' }}</span>
   <span class="pill {{ 'ok' if ffmpeg_ready else 'no' }}">ffmpeg: {{ 'sẵn sàng' if ffmpeg_ready else 'chưa cài' }}</span>
-  <span class="pill {{ 'ok' if cloud_ready else 'no' }}">Cloudinary: {{ 'sẵn sàng' if cloud_ready else 'chưa cấu hình (file lưu tạm trên server)' }}</span>
-  <span class="pill ok">Clip Veo hôm nay: {{ veo_used }}/{{ veo_limit }}</span>
+  <span class="pill {{ 'ok' if cloud_ready else 'no' }}">Cloudinary: {{ 'sẵn sàng' if cloud_ready else 'chưa cấu hình (file mất khi restart)' }}</span>
+  <button class="btn btn-sm" id="diag_go" style="margin-left:auto">🩺 Kiểm tra AI</button>
 </div>
+<div class="panel diag" id="diag"></div>
 
-<div class="tabs" id="tabs">
-  <button class="tab active" data-pane="p-review">🎬 Video review</button>
-  <button class="tab" data-pane="p-movie">🎞️ Phim AI</button>
-  <button class="tab" data-pane="p-thumb">🖼️ Thumbnail</button>
-  <button class="tab" data-pane="p-meta">✍️ Mô tả AI</button>
-</div>
+<div class="studio">
+  <!-- ============ BÊN TRÁI: TẠO ============ -->
+  <div>
+    <div class="tabs" id="tabs">
+      <button class="tab active" data-pane="p-review">🎬 Video review</button>
+      <button class="tab" data-pane="p-movie">🎞️ Phim AI</button>
+      <button class="tab" data-pane="p-thumb">🖼️ Thumbnail</button>
+      <button class="tab" data-pane="p-meta">✍️ Mô tả AI</button>
+    </div>
 
-<div class="pane panel active" id="p-review">
-  <div class="panel-title">Tạo video review (dọc 9:16 cho TikTok/Reels/Shorts)</div>
-  <div class="grid2">
-    <div><label>Chọn phim trong kho</label>
+    <div class="pane panel active" id="p-review">
+      <div class="panel-title">Video review dọc 9:16 <span class="muted" style="font-weight:500;font-size:13px">· TikTok / Reels / Shorts</span></div>
+      <label>Chọn phim trong kho</label>
+      <input type="text" class="search-mini" id="rv_filter" placeholder="Gõ để lọc danh sách phim..."/>
       <select id="rv_movie"><option value="">— hoặc nhập tay bên dưới —</option>
-        {% for m in movies %}<option value="{{ m.id }}">{{ m.title }}</option>{% endfor %}</select></div>
-    <div><label>Giọng điệu</label>
-      <select id="rv_tone"><option>hào hứng</option><option>hài hước</option><option>nghiêm túc, sâu sắc</option><option>kịch tính, giật gân</option></select></div>
-  </div>
-  <div class="grid2">
-    <div><label>Tên phim (nếu không chọn ở trên)</label><input type="text" id="rv_title"/></div>
-    <div><label>Thể loại</label><input type="text" id="rv_genre"/></div>
-  </div>
-  <label>Mô tả/nội dung chính (AI chỉ review dựa trên phần này, không bịa thêm)</label><textarea id="rv_desc"></textarea>
-  <div class="grid2">
-    <div><label>Thời lượng (giây): <b id="rv_sec_v">45</b></label><input type="range" id="rv_sec" min="15" max="90" step="5" value="45" style="width:100%"/></div>
-    <div><label>Phong cách màu</label><select id="rv_theme">{% for t in themes %}<option>{{ t }}</option>{% endfor %}</select></div>
-  </div>
-  <label class="chk"><input type="checkbox" id="rv_voice" checked/> Có giọng đọc AI (cần Gemini)</label>
-  <label class="chk"><input type="checkbox" id="rv_veo"/> Dùng Veo quay từng cảnh (đẹp hơn nhưng tốn tiền, tính vào hạn mức clip)</label>
-  <label class="chk"><input type="checkbox" id="rv_pub"/> Tự đăng video review lên kho phim (thể loại “Review AI”)</label>
-  <button class="btn btn-gold" id="rv_go">Tạo video review</button>
-  {% if not ai_ready %}<p class="warn">Chưa có GEMINI_API_KEY: vẫn dựng được video review dạng slideshow từ poster + kịch bản mẫu, nhưng không có giọng đọc/ảnh AI.</p>{% endif %}
-</div>
+        {% for m in movies %}<option value="{{ m.id }}">{{ m.title }}</option>{% endfor %}</select>
+      <div class="grid2">
+        <div><label>Tên phim (nếu không chọn ở trên)</label><input type="text" id="rv_title"/></div>
+        <div><label>Thể loại</label><input type="text" id="rv_genre"/></div>
+      </div>
+      <label>Mô tả/nội dung chính <span style="font-weight:400">(AI chỉ review dựa trên phần này, không bịa thêm)</span></label><textarea id="rv_desc"></textarea>
+      <div class="grid2">
+        <div><label>Giọng điệu</label>
+          <select id="rv_tone"><option>hào hứng</option><option>hài hước</option><option>nghiêm túc, sâu sắc</option><option>kịch tính, giật gân</option></select></div>
+        <div><label>Thời lượng: <b id="rv_sec_v" style="color:var(--text)">45</b> giây</label><input type="range" id="rv_sec" min="15" max="90" step="5" value="45" style="width:100%;accent-color:var(--accent)"/></div>
+      </div>
+      <label>Phong cách màu</label>
+      <div class="themes" id="rv_themes">
+        {% for t in themes %}<label class="theme"><input type="radio" name="rv_theme" value="{{ t }}" {% if loop.first %}checked{% endif %}/><span><i data-theme="{{ t }}"></i>{{ t|capitalize }}</span></label>{% endfor %}
+      </div>
+      <label class="switch"><input type="checkbox" id="rv_voice" checked/><div><b>Giọng đọc AI</b><small>Cần Gemini. Lỗi giọng đọc thì video vẫn dựng bình thường, chỉ không có tiếng.</small></div></label>
+      <label class="switch"><input type="checkbox" id="rv_veo"/><div><b>Veo quay từng cảnh</b><small>Đẹp hơn nhưng chậm &amp; tốn phí, tính vào hạn mức clip/ngày. Veo lỗi sẽ tự dùng ảnh thay thế.</small></div></label>
+      <label class="switch"><input type="checkbox" id="rv_pub"/><div><b>Tự đăng lên kho phim</b><small>Thể loại “Review AI”, tự tạo poster nếu phim chưa có.</small></div></label>
+      <div class="estimate" id="rv_est"></div>
+      <div class="actions"><button class="btn btn-gold btn-lg" id="rv_go">🎬 Tạo video review</button></div>
+      {% if not ai_ready %}<p class="warn">Chưa có GEMINI_API_KEY: vẫn dựng được video review dạng slideshow từ poster + kịch bản mẫu, nhưng không có giọng đọc/ảnh AI.</p>{% endif %}
+    </div>
 
-<div class="pane panel" id="p-movie">
-  <div class="panel-title">Tạo phim ngắn bằng AI (Veo ghép nhiều cảnh 16:9)</div>
-  <label>Ý tưởng phim</label><textarea id="mv_idea" placeholder="Vd: Một cô gái mở tiệm cà phê trên tàu hỏa xuyên Việt, gặp lại người bạn cũ sau 10 năm..."></textarea>
-  <div class="grid2">
-    <div><label>Thể loại</label><input type="text" id="mv_genre" placeholder="Tình cảm, Hành động..."/></div>
-    <div><label>Số cảnh (mỗi cảnh ~8s, tối đa 6)</label><input type="number" id="mv_scenes" min="1" max="6" value="3"/></div>
-  </div>
-  <button class="btn btn-gold" id="mv_go" {% if not ai_ready %}disabled{% endif %}>Tạo phim AI</button>
-  <p class="warn">Mỗi cảnh Veo mất 1–5 phút và tốn phí API. Phim xong sẽ tự đăng vào kho kèm poster/banner tự tạo.</p>
-</div>
+    <div class="pane panel" id="p-movie">
+      <div class="panel-title">Phim ngắn bằng AI <span class="muted" style="font-weight:500;font-size:13px">· Veo ghép nhiều cảnh 16:9</span></div>
+      <label>Ý tưởng phim</label><textarea id="mv_idea" placeholder="Vd: Một cô gái mở tiệm cà phê trên tàu hỏa xuyên Việt, gặp lại người bạn cũ sau 10 năm..."></textarea>
+      <div class="grid2">
+        <div><label>Thể loại</label><input type="text" id="mv_genre" placeholder="Tình cảm, Hành động..."/></div>
+        <div><label>Số cảnh (mỗi cảnh ~8s, tối đa 6)</label><input type="number" id="mv_scenes" min="1" max="6" value="3"/></div>
+      </div>
+      <div class="estimate" id="mv_est"></div>
+      <div class="actions"><button class="btn btn-gold btn-lg" id="mv_go" {% if not ai_ready %}disabled{% endif %}>🎞️ Tạo phim AI</button></div>
+      <p class="warn">Mỗi cảnh Veo mất 1–5 phút và tốn phí API. Cảnh nào lỗi sẽ tự thử lại 1 lần; phim xong tự đăng kèm poster/banner. Bạn có thể bấm Hủy bất cứ lúc nào.</p>
+    </div>
 
-<div class="pane panel" id="p-thumb">
-  <div class="panel-title">Tự động tạo thumbnail đẹp</div>
-  <div class="grid2">
-    <div><label>Phim</label><select id="th_movie">{% for m in movies %}<option value="{{ m.id }}">{{ m.title }}</option>{% endfor %}</select></div>
-    <div><label>Nguồn ảnh nền</label><select id="th_src">
-      <option value="auto">Tự chọn tốt nhất</option><option value="poster">Dùng ảnh hiện có</option>
-      <option value="frame">Khung hình đẹp nhất trong video</option><option value="ai">Ảnh AI (Imagen)</option></select></div>
-  </div>
-  <label>Phong cách</label><select id="th_theme"><option value="auto">Tự chọn</option>{% for t in themes %}<option>{{ t }}</option>{% endfor %}</select>
-  <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px">
-    <button class="btn btn-gold" id="th_go">Tạo xem trước</button>
-    <button class="btn" id="th_batch">Tạo cho tất cả phim thiếu poster ({{ no_poster_count }})</button>
-  </div>
-</div>
+    <div class="pane panel" id="p-thumb">
+      <div class="panel-title">Tự động tạo thumbnail đẹp</div>
+      <div class="grid2">
+        <div><label>Phim</label><input type="text" class="search-mini" id="th_filter" placeholder="Lọc phim..."/><select id="th_movie">{% for m in movies %}<option value="{{ m.id }}">{{ m.title }}</option>{% endfor %}</select></div>
+        <div><label>Nguồn ảnh nền</label><select id="th_src">
+          <option value="auto">Tự chọn tốt nhất</option><option value="poster">Dùng ảnh hiện có</option>
+          <option value="frame">Khung hình đẹp nhất trong video</option><option value="ai">Ảnh AI (Imagen)</option></select></div>
+      </div>
+      <label>Phong cách</label><select id="th_theme"><option value="auto">Tự chọn</option>{% for t in themes %}<option>{{ t }}</option>{% endfor %}</select>
+      <div class="actions">
+        <button class="btn btn-gold btn-lg" id="th_go">Tạo xem trước</button>
+        <button class="btn" id="th_batch">Tạo cho phim thiếu poster ({{ no_poster_count }})</button>
+      </div>
+    </div>
 
-<div class="pane panel" id="p-meta">
-  <div class="panel-title">AI viết lại mô tả &amp; gợi ý thể loại</div>
-  <div class="grid2">
-    <div><label>Tên phim</label><input type="text" id="mt_title"/></div>
-    <div><label>Thể loại hiện tại</label><input type="text" id="mt_genre"/></div>
+    <div class="pane panel" id="p-meta">
+      <div class="panel-title">AI viết lại mô tả &amp; gợi ý thể loại</div>
+      <div class="grid2">
+        <div><label>Tên phim</label><input type="text" id="mt_title"/></div>
+        <div><label>Thể loại hiện tại</label><input type="text" id="mt_genre"/></div>
+      </div>
+      <label>Mô tả hiện có</label><textarea id="mt_desc"></textarea>
+      <div class="actions"><button class="btn btn-gold btn-lg" id="mt_go" {% if not ai_ready %}disabled{% endif %}>✨ Gợi ý</button></div>
+      <div class="script" id="mt_out"></div>
+    </div>
   </div>
-  <label>Mô tả hiện có</label><textarea id="mt_desc"></textarea>
-  <button class="btn btn-gold" id="mt_go" {% if not ai_ready %}disabled{% endif %}>Gợi ý</button>
-  <div class="script" id="mt_out"></div>
-</div>
 
-<div class="panel">
-  <div class="panel-title">Tiến độ &amp; kết quả</div>
-  <div id="jobs">
-    {% for j in jobs %}<div class="job {{ j.status }}" data-id="{{ j.id }}" data-kind="{{ j.kind }}"></div>{% else %}<p class="muted" id="nojobs">Chưa có job nào.</p>{% endfor %}
+  <!-- ============ BÊN PHẢI: TIẾN ĐỘ ============ -->
+  <div class="col-sticky">
+    <div class="panel" style="margin-bottom:0">
+      <div class="feed-head">
+        <div class="panel-title" style="margin:0">Tiến độ &amp; kết quả</div>
+        <button class="btn btn-sm btn-red" id="clear_go">Dọn lịch sử</button>
+      </div>
+      <div class="chips" id="chips" style="margin-bottom:12px">
+        <button class="chip active" data-f="all">Tất cả</button><button class="chip" data-f="active">Đang chạy</button>
+        <button class="chip" data-f="error">Lỗi</button><button class="chip" data-f="done">Xong</button>
+      </div>
+      <div id="jobs"></div>
+    </div>
   </div>
 </div>
 </div>
+<div id="toasts"></div>
 
 <script>
 const CSRF = {{ csrf_token()|tojson }};
 const initialJobs = {{ jobs|tojson }};
 const focusJob = {{ focus_job|tojson }};
 const $ = (id) => document.getElementById(id);
-const KIND = {review:"Video review", movie:"Phim AI", thumbnail:"Thumbnail", thumbnail_batch:"Thumbnail hàng loạt"};
-const STATUS = {queued:"Đang chờ", running:"Đang chạy", done:"Xong", error:"Lỗi"};
+const KIND = {review:"🎬 Video review", movie:"🎞️ Phim AI", thumbnail:"🖼️ Thumbnail", thumbnail_batch:"🖼️ Thumbnail hàng loạt"};
+const STATUS = {queued:"Đang chờ", running:"Đang chạy", done:"Hoàn tất", error:"Lỗi", cancelled:"Đã hủy"};
+const THEME_COLORS = {gold:"#f5b400", fire:"#ff5e3a", neon:"#40e0d0"};
+document.querySelectorAll(".theme i").forEach(i => i.style.background = THEME_COLORS[i.dataset.theme] || "#94a3b8");
 
-document.querySelectorAll(".tab").forEach(t => t.addEventListener("click", () => {
-  document.querySelectorAll(".tab,.pane").forEach(x => x.classList.remove("active"));
-  t.classList.add("active"); $(t.dataset.pane).classList.add("active");
-}));
-$("rv_sec").addEventListener("input", e => $("rv_sec_v").textContent = e.target.value);
+function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+function toast(msg, type){ const t=document.createElement("div"); t.className="toast "+(type||""); t.textContent=msg; $("toasts").appendChild(t); setTimeout(()=>t.remove(), 4800); }
+function fmtTime(s){ s=Math.max(0,s|0); const m=(s/60)|0; return m? `${m}p${String(s%60).padStart(2,"0")}s` : `${s}s`; }
 
 async function api(url, body) {
   const r = await fetch(url, {method:"POST", headers:{"Content-Type":"application/json","X-CSRF-Token":CSRF}, body: JSON.stringify(body||{})});
@@ -136,80 +213,193 @@ async function api(url, body) {
   if (!r.ok) throw new Error(d.error || "Lỗi không xác định");
   return d;
 }
-function esc(s){return String(s||"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
 
-function renderJob(j) {
-  let el = document.querySelector(`.job[data-id="${j.id}"]`);
-  if (!el) {
-    const none = $("nojobs"); if (none) none.remove();
-    el = document.createElement("div"); el.dataset.id = j.id; $("jobs").prepend(el);
+/* ---------- tabs / form helpers ---------- */
+document.querySelectorAll(".tab").forEach(t => t.addEventListener("click", () => {
+  document.querySelectorAll(".tab,.pane").forEach(x => x.classList.remove("active"));
+  t.classList.add("active"); $(t.dataset.pane).classList.add("active");
+}));
+function filterSelect(inputId, selId){ $(inputId).addEventListener("input", e => { const q=e.target.value.toLowerCase(); [...$(selId).options].forEach(o => o.hidden = o.value && !o.text.toLowerCase().includes(q)); }); }
+filterSelect("rv_filter","rv_movie"); filterSelect("th_filter","th_movie");
+const AI_READY = {{ 'true' if ai_ready else 'false' }};
+function updEstimate(){
+  const sec=+$("rv_sec").value; $("rv_sec_v").textContent=sec;
+  const sc=Math.max(3,Math.min(6,Math.floor(sec/8))); const veo=$("rv_veo").checked&&AI_READY;
+  $("rv_est").innerHTML = `<span>Số cảnh: <b>${sc}+1</b></span><span>Clip Veo: <b>${veo?sc:0}</b></span><span>Dự kiến: <b>${veo?`${sc*2}–${sc*5+3} phút`:"1–3 phút"}</b></span>`;
+  const n=Math.max(1,Math.min(6,+$("mv_scenes").value||1));
+  $("mv_est").innerHTML = `<span>Clip Veo: <b>${n}</b></span><span>Thời lượng phim: <b>~${n*8}s</b></span><span>Dự kiến: <b>${n*2}–${n*5+3} phút</b></span>`;
+}
+["rv_sec","rv_veo","mv_scenes"].forEach(i => $(i).addEventListener("input", updEstimate)); updEstimate();
+$("rv_movie").addEventListener("change", e => { const o=e.target.selectedOptions[0]; if(e.target.value){ $("rv_title").value=o.text; } });
+
+/* ---------- gợi ý khắc phục lỗi ---------- */
+function fixHint(msg){
+  const t=(msg||"").toLowerCase();
+  if(t.includes("ffmpeg")) return "Deploy bằng Docker (có sẵn ffmpeg) rồi chạy lại.";
+  if(t.includes("gemini_api_key")||t.includes("api key")||t.includes("quyền")) return "Kiểm tra GEMINI_API_KEY ở Render → Environment; Veo/Imagen thường cần bật thanh toán. Bấm “🩺 Kiểm tra AI”.";
+  if(t.includes("quota")||t.includes("hạn mức")||t.includes("429")) return "Hết quota Google: đợi hoặc giảm số cảnh / tắt Veo, rồi bấm Chạy lại.";
+  if(t.includes("model")) return "Đặt lại tên model trong biến GEMINI_*_MODEL. Bấm “🩺 Kiểm tra AI” để xem model nào không tồn tại.";
+  if(t.includes("bộ lọc")||t.includes("safety")) return "Đổi mô tả/ý tưởng nhẹ nhàng hơn rồi tạo lại.";
+  if(t.includes("gián đoạn")||t.includes("khởi động lại")) return "Máy chủ vừa khởi động lại - bấm Chạy lại.";
+  if(t.includes("kết nối")||t.includes("quá tải")||t.includes("thời gian chờ")) return "Lỗi mạng/Google quá tải tạm thời - bấm Chạy lại sau ít phút.";
+  return "";
+}
+
+/* ---------- vẽ job ---------- */
+const cards = new Map(); let jobsData = []; let filter = "all"; let lastFetch = Date.now();
+function structSig(j){ return [j.status, JSON.stringify(j.result||{}), j.status==="error"?j.message:""].join("|"); }
+
+function resultHtml(j){
+  const r = j.result || {}; let h = "";
+  if (j.status === "error") {
+    const hint = fixHint(j.message);
+    h += `<div class="errbox">${esc(j.message)}${hint?`<span class="fix">💡 ${esc(hint)}</span>`:""}</div>`;
   }
-  el.className = "job " + j.status; el.dataset.kind = j.kind;
-  let html = `<div class="job-top"><b>#${j.id} · ${KIND[j.kind]||j.kind}</b><span>${STATUS[j.status]||j.status} · ${esc(j.created_at)}</span></div>
-    <div class="progress"><i style="width:${j.progress}%"></i></div><div class="muted" style="font-size:12.5px">${esc(j.message)}</div>`;
-  if (j.status === "done" && j.result) {
-    const r = j.result;
-    html += `<div class="result">`;
-    if (r.video_url) html += `<video controls playsinline preload="metadata" src="${esc(r.video_url)}"></video>`;
+  if (j.status === "done") {
+    h += `<div class="result">`;
+    if (r.video_url) h += `<video controls playsinline preload="metadata" src="${esc(r.video_url)}"></video>`;
+    const facts = [];
+    if (r.mode) facts.push("Chế độ: "+r.mode); if (r.duration) facts.push(`⏱ ${r.duration}s`); if (r.size_mb) facts.push(`${r.size_mb} MB`);
+    if (r.scenes) facts.push(`${r.scenes} cảnh`); if (r.elapsed) facts.push("Dựng trong "+fmtTime(r.elapsed));
+    if (facts.length) h += `<div class="facts">${facts.map(f=>`<span class="fact">${esc(f)}</span>`).join("")}</div>`;
     if (r.script) {
       const sc = (r.script.scenes||[]).map((s,i)=>`${i+1}. ${s.caption||""} — ${s.narration||""}`).join("\n");
-      html += `<div class="script"><b>${esc(r.script.hook||r.script.title||"")}</b>\n${esc(sc)}\n${esc((r.script.hashtags||[]).join(" "))}</div>`;
+      h += `<details><summary>Xem kịch bản</summary><div class="script"><b>${esc(r.script.hook||r.script.title||"")}</b>\n${esc(sc)}\n${esc((r.script.hashtags||[]).join(" "))}</div></details>`;
     }
-    if (r.mode) html += `<div class="muted" style="font-size:12px;margin-top:6px">Chế độ dựng: ${esc(r.mode)}</div>`;
-    if (r.movie_id) html += `<div style="margin-top:8px"><a class="btn" href="/watch/${r.movie_id}">Xem phim vừa đăng</a></div>`;
     if (r.banner && r.poster) {
-      html += `<div class="thumbs"><img src="${esc(r.banner)}" alt="banner"/><img src="${esc(r.poster)}" alt="poster" style="max-height:260px"/></div>
-        <div class="muted" style="font-size:12px;margin-top:6px">Nguồn nền: ${esc(r.source)} · phong cách ${esc(r.theme)}</div>`;
-      if (r.applied) html += `<p style="color:#86efac;font-size:13px;margin-top:6px">Đã áp dụng cho phim.</p>`;
-      else html += `<button class="btn btn-green" style="margin-top:8px" data-apply="${j.id}">Dùng ảnh này cho phim</button>`;
+      h += `<div class="thumbs"><img src="${esc(r.banner)}" alt="banner"/><img src="${esc(r.poster)}" alt="poster" style="max-height:240px"/></div>
+        <div class="msg" style="margin-top:6px">Nguồn nền: ${esc(r.source)} · phong cách ${esc(r.theme)}</div>`;
+      h += r.applied ? `<p style="color:#86efac;font-size:13px;margin-top:6px">Đã áp dụng cho phim.</p>` : `<button class="btn btn-green btn-sm" style="margin-top:8px" data-act="apply">Dùng ảnh này cho phim</button>`;
     }
-    if (typeof r.count === "number") html += `<p style="margin-top:6px">Đã tạo thumbnail cho ${r.count}${r.total?`/${r.total}`:""} phim.</p>`;
-    html += `</div>`;
+    if (typeof r.count === "number") h += `<p style="margin-top:8px;font-size:13.5px">Đã tạo thumbnail cho <b>${r.count}${r.total?`/${r.total}`:""}</b> phim.</p>`;
+    h += `</div>`;
   }
-  el.innerHTML = html; el._job = j;
-  const ap = el.querySelector("[data-apply]");
-  if (ap) ap.onclick = async () => {
-    const th = j.result.movie_id || (window.__thumbMovie && window.__thumbMovie[j.id]);
-    try { await api("/admin/ai/thumbnail/apply", {movie_id: th, poster: j.result.poster, banner: j.result.banner}); ap.outerHTML = '<span style="color:#86efac">Đã áp dụng!</span>'; }
-    catch(e){ alert(e.message); }
-  };
+  if ((r.warnings||[]).length) h += `<details><summary>⚠ ${r.warnings.length} cảnh báo</summary><ul class="warnlist">${r.warnings.map(w=>`<li>${esc(w)}</li>`).join("")}</ul></details>`;
+  return h;
 }
 
-const polling = new Set();
-function poll(id) {
-  if (polling.has(id)) return; polling.add(id);
-  const tick = async () => {
-    try {
-      const r = await fetch(`/admin/ai/job/${id}`); const d = await r.json();
-      renderJob(d.job);
-      if (d.job.status === "queued" || d.job.status === "running") return setTimeout(tick, 3000);
-    } catch(e) { return setTimeout(tick, 6000); }
-    polling.delete(id);
-  };
-  tick();
+function actionsHtml(j){
+  const a = [];
+  if (j.status==="queued"||j.status==="running") a.push(`<button class="btn btn-sm btn-red" data-act="cancel">✕ Hủy</button>`);
+  else {
+    a.push(`<button class="btn btn-sm" data-act="retry">↻ Chạy lại</button>`);
+    if (j.result && j.result.video_url) { a.push(`<a class="btn btn-sm" href="${esc(j.result.video_url)}" target="_blank" rel="noopener" download>⬇ Tải video</a>`, `<button class="btn btn-sm" data-act="copy">🔗 Copy link</button>`); }
+    if (j.result && j.result.movie_id) a.push(`<a class="btn btn-sm btn-green" href="/watch/${j.result.movie_id}">▶ Xem phim</a>`);
+    a.push(`<button class="btn btn-sm" data-act="del">🗑</button>`);
+  }
+  return `<div class="job-actions">${a.join("")}</div>`;
 }
+
+function renderFull(el, j){
+  el.className = "job " + j.status;
+  el.innerHTML = `<div class="job-top"><div><div class="job-title">${KIND[j.kind]||esc(j.kind)} <span class="muted" style="font-weight:600">#${j.id}</span></div>
+      <div class="job-sub">${esc(j.label)}</div></div>
+      <div style="text-align:right"><span class="badge b-${j.status}">${STATUS[j.status]||j.status}</span><div class="msg" style="margin-top:4px" data-role="time"></div></div></div>
+    <div class="progress"><i style="width:${j.progress}%"></i></div>
+    <div class="msg" data-role="msg"></div>${resultHtml(j)}${actionsHtml(j)}`;
+  el._job = j; el._sig = structSig(j);
+  const ap = el.querySelector('[data-act="apply"]');
+  if (ap) ap.dataset.movie = j.result.movie_id || (window.__thumbMovie && window.__thumbMovie[j.id]) || "";
+}
+function renderLight(el, j){
+  el._job = j;
+  const bar = el.querySelector(".progress i"); if (bar) bar.style.width = j.progress + "%";
+}
+function paintDynamic(el, j){
+  const msg = el.querySelector('[data-role="msg"]'); if (msg) msg.textContent = j.status==="error" ? "" : j.message;
+  const tm = el.querySelector('[data-role="time"]');
+  if (tm) { const live = (j.status==="running"||j.status==="queued") ? j.elapsed + Math.floor((Date.now()-lastFetch)/1000) : j.elapsed; tm.textContent = fmtTime(live) + " · " + j.created_at; }
+}
+function passes(j){ return filter==="all" || (filter==="active" && (j.status==="queued"||j.status==="running")) || (filter==="error" && j.status==="error") || (filter==="done" && j.status==="done"); }
+
+function renderAll(){
+  const box = $("jobs"); const seen = new Set();
+  const list = jobsData.filter(passes);
+  list.forEach((j, idx) => {
+    seen.add(j.id);
+    let el = cards.get(j.id);
+    if (!el) { el = document.createElement("div"); el.dataset.id = j.id; cards.set(j.id, el); renderFull(el, j); }
+    else if (el._sig !== structSig(j) || el.className.indexOf(j.status) < 0) renderFull(el, j);
+    else renderLight(el, j);
+    paintDynamic(el, j);
+    if (box.children[idx] !== el) box.insertBefore(el, box.children[idx] || null);
+  });
+  [...box.children].forEach(c => { if (!seen.has(+c.dataset.id)) { if(!c.classList.contains("empty")) c.remove(); } });
+  const none = box.querySelector(".empty");
+  if (!list.length) { if (!none) box.insertAdjacentHTML("beforeend", `<div class="empty">Chưa có job nào${filter!=="all"?" trong mục này":""}.<br>Tạo video ở bên trái, tiến độ sẽ hiện ngay tại đây.</div>`); }
+  else if (none) none.remove();
+}
+function applyJob(j){ const i = jobsData.findIndex(x => x.id === j.id); if (i>=0) jobsData[i]=j; else { jobsData.unshift(j); jobsData.sort((a,b)=>b.id-a.id); } }
+
+/* ---------- hành động trên job ---------- */
+$("jobs").addEventListener("click", async (e) => {
+  const b = e.target.closest("[data-act]"); if (!b) return;
+  const el = b.closest(".job"); const j = el._job; const act = b.dataset.act;
+  try {
+    if (act==="cancel") { applyJob((await api(`/admin/ai/job/${j.id}/cancel`)).job); toast("Đã gửi yêu cầu hủy","ok"); }
+    else if (act==="retry") { const d = await api(`/admin/ai/job/${j.id}/retry`); applyJob(d.job); toast("Đã tạo job chạy lại","ok"); schedule(300); }
+    else if (act==="del") { await api(`/admin/ai/job/${j.id}/delete`); jobsData = jobsData.filter(x=>x.id!==j.id); el.remove(); cards.delete(j.id); }
+    else if (act==="copy") { await navigator.clipboard.writeText(new URL(j.result.video_url, location.href).href); toast("Đã copy link video","ok"); }
+    else if (act==="apply") { await api("/admin/ai/thumbnail/apply", {movie_id: b.dataset.movie, poster:j.result.poster, banner:j.result.banner}); b.outerHTML='<span style="color:#86efac">Đã áp dụng!</span>'; }
+    renderAll();
+  } catch(err){ toast(err.message,"err"); }
+});
+$("chips").addEventListener("click", e => { const c=e.target.closest(".chip"); if(!c) return; document.querySelectorAll(".chip").forEach(x=>x.classList.remove("active")); c.classList.add("active"); filter=c.dataset.f; renderAll(); });
+$("clear_go").onclick = async () => { if(!confirm("Xóa toàn bộ lịch sử job đã xong/lỗi/hủy? (Video đã đăng lên kho phim không bị ảnh hưởng)")) return; try{ const d=await api("/admin/ai/jobs/clear"); toast(`Đã dọn ${d.deleted} job`,"ok"); jobsData=jobsData.filter(j=>j.status==="queued"||j.status==="running"); cards.forEach((el,id)=>{ if(!jobsData.find(j=>j.id===id)){ el.remove(); cards.delete(id);} }); renderAll(); }catch(err){ toast(err.message,"err"); } };
+
+/* ---------- polling ---------- */
+let timer = null;
+function schedule(ms){ clearTimeout(timer); timer = setTimeout(refresh, ms); }
+async function refresh(){
+  try {
+    const r = await fetch("/admin/ai/jobs", {headers:{"Accept":"application/json"}}); if (!r.ok) throw new Error();
+    const d = await r.json(); lastFetch = Date.now(); jobsData = d.jobs; renderAll();
+    const s = d.stats; $("k_active").textContent=s.active; $("k_done").textContent=s.done; $("k_error").textContent=s.error;
+    $("k_veo").textContent=s.veo_used; $("k_veo_bar").style.width = (s.veo_limit? Math.min(100, s.veo_used/s.veo_limit*100):0)+"%";
+    schedule(s.active ? 3000 : 12000);
+  } catch(e){ schedule(8000); }
+}
+setInterval(() => { jobsData.forEach(j => { const el = cards.get(j.id); if (el && (j.status==="running"||j.status==="queued")) paintDynamic(el, j); }); }, 1000);
+
+/* ---------- tạo job ---------- */
 async function start(body, btn, extra) {
   btn.disabled = true;
-  try { const d = await api("/admin/ai/start", body); if (extra) extra(d.job); renderJob(d.job); poll(d.job.id); }
-  catch(e) { alert(e.message); } finally { btn.disabled = false; }
+  try { const d = await api("/admin/ai/start", body); if (extra) extra(d.job); applyJob(d.job); renderAll(); toast("Đã đưa vào hàng đợi","ok"); schedule(1500); }
+  catch(e) { toast(e.message, "err"); } finally { btn.disabled = false; }
 }
-
-$("rv_go").onclick = (e) => start({kind:"review", movie_id:$("rv_movie").value, title:$("rv_title").value, genre:$("rv_genre").value,
-  description:$("rv_desc").value, tone:$("rv_tone").value, seconds:$("rv_sec").value, theme:$("rv_theme").value,
-  voice:$("rv_voice").checked, use_veo:$("rv_veo").checked, publish:$("rv_pub").checked}, e.target);
-$("mv_go").onclick = (e) => start({kind:"movie", idea:$("mv_idea").value, genre:$("mv_genre").value, scenes:$("mv_scenes").value}, e.target);
+$("rv_go").onclick = (e) => {
+  if (!$("rv_movie").value && !$("rv_title").value.trim()) return toast("Chọn một phim hoặc nhập tên phim cần review.","err");
+  start({kind:"review", movie_id:$("rv_movie").value, title:$("rv_title").value, genre:$("rv_genre").value,
+    description:$("rv_desc").value, tone:$("rv_tone").value, seconds:$("rv_sec").value, theme:(document.querySelector('input[name=rv_theme]:checked')||{}).value||"gold",
+    voice:$("rv_voice").checked, use_veo:$("rv_veo").checked, publish:$("rv_pub").checked}, e.currentTarget);
+};
+$("mv_go").onclick = (e) => start({kind:"movie", idea:$("mv_idea").value, genre:$("mv_genre").value, scenes:$("mv_scenes").value}, e.currentTarget);
 window.__thumbMovie = {};
-$("th_go").onclick = (e) => start({kind:"thumbnail", movie_id:$("th_movie").value, source:$("th_src").value, theme:$("th_theme").value, apply:false}, e.target,
+$("th_go").onclick = (e) => start({kind:"thumbnail", movie_id:$("th_movie").value, source:$("th_src").value, theme:$("th_theme").value, apply:false}, e.currentTarget,
   (job) => { window.__thumbMovie[job.id] = $("th_movie").value; });
-$("th_batch").onclick = (e) => { if (confirm("Tạo và áp dụng thumbnail cho tất cả phim chưa có poster?")) start({kind:"thumbnail_batch"}, e.target); };
+$("th_batch").onclick = (e) => { if (confirm("Tạo và áp dụng thumbnail cho tất cả phim chưa có poster?")) start({kind:"thumbnail_batch"}, e.currentTarget); };
 $("mt_go").onclick = async (e) => {
-  e.target.disabled = true; $("mt_out").textContent = "Đang nghĩ...";
+  const btn = e.currentTarget; btn.disabled = true; $("mt_out").textContent = "Đang nghĩ...";
   try {
     const d = await api("/admin/ai/suggest-meta", {title:$("mt_title").value, genre:$("mt_genre").value, description:$("mt_desc").value});
     $("mt_out").textContent = d.description + "\n\nThể loại gợi ý: " + (d.genres||[]).join(", ");
-  } catch(err) { $("mt_out").textContent = err.message; } finally { e.target.disabled = false; }
+  } catch(err) { $("mt_out").textContent = err.message; } finally { btn.disabled = false; }
 };
 
-initialJobs.slice().reverse().forEach(j => { renderJob(j); if (j.status==="queued"||j.status==="running") poll(j.id); });
-if (focusJob) poll(focusJob);
+/* ---------- kiểm tra AI ---------- */
+$("diag_go").onclick = async (e) => {
+  const btn = e.currentTarget; const box = $("diag"); box.classList.add("show"); box.innerHTML = '<span class="muted">Đang kiểm tra kết nối Gemini...</span>'; btn.disabled = true;
+  try {
+    const d = await api("/admin/ai/diagnose");
+    const yes = (v) => v===true ? '<span class="ok-t">✔ có</span>' : v===false ? '<span class="bad-t">✘ không tìm thấy</span>' : '<span class="muted">không rõ</span>';
+    let h = `<div class="panel-title">Kết quả kiểm tra AI</div><table><tr><td>Gọi Gemini (văn bản)</td><td>${d.text&&d.text.ok?`<span class="ok-t">✔ OK · ${d.text.ms}ms</span>`:`<span class="bad-t">✘ ${esc((d.text&&d.text.error)||"lỗi")}</span>`}</td></tr>
+      <tr><td>Thư viện google-genai</td><td>${esc(d.library||"?")}</td></tr><tr><td>ffmpeg</td><td>${yes(d.ffmpeg)}</td></tr><tr><td>Cloudinary</td><td>${d.cloudinary?'<span class="ok-t">✔ đã cấu hình</span>':'<span class="bad-t">✘ chưa cấu hình</span>'}</td></tr>`;
+    Object.entries(d.models||{}).forEach(([k,v]) => h += `<tr><td>Model ${esc(k)}</td><td><code>${esc(v.name)}</code> ${yes(v.exists)}</td></tr>`);
+    h += `</table>` + (d.library_warning?`<p class="warn">⚠ ${esc(d.library_warning)}</p>`:"") + (d.models_error?`<p class="hint">Không liệt kê được model: ${esc(d.models_error)}</p>`:"") + `<p class="hint">Model báo “không tìm thấy” → vào Google AI Studio xem tên hiện hành rồi đặt lại biến GEMINI_TEXT_MODEL / GEMINI_IMAGE_MODEL / GEMINI_VIDEO_MODEL / GEMINI_TTS_MODEL.</p>`;
+    box.innerHTML = h;
+  } catch(err){ box.innerHTML = `<span class="bad-t">${esc(err.message)}</span>`; } finally { btn.disabled = false; }
+};
+
+jobsData = initialJobs.slice(); renderAll(); refresh();
+if (focusJob) schedule(500);
 </script></body></html>
