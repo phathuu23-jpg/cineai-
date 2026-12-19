@@ -1,18 +1,19 @@
-"""Lớp gọi AI (Gemini / Imagen / Veo / TTS) cho CINEAI.
+"""Lớp gọi AI (Gemini / Nano Banana / Omni / TTS) cho CINEAI.
 
 Mọi hàm đều có chế độ dự phòng (không cần API key) để trang không bao giờ sập:
   - Viết kịch bản: không có key -> dùng khung kịch bản mẫu.
   - Ảnh: không có key -> thumbnail dựng bằng Pillow (xem media_tools.py).
   - Video: không có key -> dựng slideshow bằng ffmpeg (xem media_tools.py).
 
-Biến môi trường (Render -> Environment):
-  GEMINI_API_KEY        khóa Google AI Studio (bắt buộc để dùng AI thật)
-  GEMINI_TEXT_MODEL     mặc định gemini-2.5-flash
-  GEMINI_IMAGE_MODEL    mặc định imagen-4.0-generate-001
-  GEMINI_VIDEO_MODEL    mặc định veo-3.0-fast-generate-001
-  GEMINI_TTS_MODEL      mặc định gemini-2.5-flash-preview-tts
-  GEMINI_IMAGE_FALLBACK_MODEL  mặc định gemini-2.5-flash-image (dùng khi Imagen không gọi được)
-Tên model đổi theo thời gian: nếu báo lỗi 404/NOT_FOUND, vào Google AI Studio xem tên mới rồi đổi biến môi trường, không cần sửa code.
+TỰ CHỌN MODEL (v4): Google đổi/ngừng model rất nhanh (Veo 2/3, Imagen 3/4, gemini-2.5-pro... đều đã bị gỡ).
+Nên code không còn phụ thuộc cứng vào một tên model:
+  1. Hỏi Google danh sách model đang có cho key của bạn (models.list), xếp hạng theo phiên bản mới nhất.
+  2. Biến môi trường GEMINI_*_MODEL (nếu có) được thử ĐẦU TIÊN; nếu Google báo 404/"no longer available"
+     thì tự chuyển sang model kế tiếp và nhớ model chạy được. => Không cần vào Render sửa tên model nữa.
+  3. Video dùng Gemini Omni qua Interactions API (REST), tự dự phòng Veo nếu tài khoản còn Veo.
+
+Biến môi trường (tùy chọn, để trống = tự động):
+  GEMINI_API_KEY, GEMINI_TEXT_MODEL, GEMINI_IMAGE_MODEL, GEMINI_VIDEO_MODEL, GEMINI_TTS_MODEL
 """
 from __future__ import annotations
 
@@ -26,11 +27,20 @@ import wave
 
 log = logging.getLogger("cineai.ai")
 
-TEXT_MODEL = lambda: os.getenv("GEMINI_TEXT_MODEL", "gemini-2.5-flash").strip()
-IMAGE_MODEL = lambda: os.getenv("GEMINI_IMAGE_MODEL", "imagen-4.0-generate-001").strip()
-VIDEO_MODEL = lambda: os.getenv("GEMINI_VIDEO_MODEL", "veo-3.0-fast-generate-001").strip()
-IMAGE_FALLBACK_MODEL = lambda: os.getenv("GEMINI_IMAGE_FALLBACK_MODEL", "gemini-2.5-flash-image").strip()
-TTS_MODEL = lambda: os.getenv("GEMINI_TTS_MODEL", "gemini-2.5-flash-preview-tts").strip()
+_ENV = {
+    "text": "GEMINI_TEXT_MODEL",
+    "image": "GEMINI_IMAGE_MODEL",
+    "video": "GEMINI_VIDEO_MODEL",
+    "tts": "GEMINI_TTS_MODEL",
+}
+# Danh sách dự phòng khi không hỏi được Google (mới nhất trước). Chỉ là gợi ý; danh sách thật lấy từ models.list.
+_STATIC = {
+    "text": ["gemini-3.8-flash", "gemini-3.7-flash", "gemini-3.6-flash", "gemini-3.5-flash", "gemini-3-flash-preview", "gemini-2.5-flash"],
+    "image": ["gemini-3.1-flash-image", "gemini-3-pro-image", "gemini-2.5-flash-image"],
+    "video": ["gemini-omni-1.2-flash", "gemini-omni-1.1-flash", "veo-3.1-fast-generate-001", "veo-3.1-generate-001"],
+    "tts": ["gemini-3.8-flash-tts", "gemini-3.1-flash-tts-preview", "gemini-2.5-flash-preview-tts"],
+}
+API_BASE = "https://generativelanguage.googleapis.com/v1beta"
 
 MAX_SCENES = 6          # trần số cảnh / phim để khỏi tốn tiền ngoài ý muốn
 VIDEO_POLL_SECONDS = 10
@@ -122,7 +132,7 @@ def _classify(exc: Exception) -> str:
         return "auth"
     if code == 403 or "permission_denied" in t or "billing" in t:
         return "auth"
-    if code == 404 or "not_found" in t or "is not found" in t or "not supported for" in t:
+    if code == 404 or "not_found" in t or "is not found" in t or "not supported for" in t or "no longer available" in t or "deprecated" in t:
         return "model"
     if "timeout" in t or "timed out" in t or "deadline" in t or isinstance(exc, TimeoutError):
         return "timeout"
@@ -146,7 +156,7 @@ def friendly_error(exc: Exception, what: str = "Gemini") -> "AIError":
         "sdk": f"{what}: thư viện google-genai trên máy chủ quá mới, không còn hỗ trợ hàm này với API key thường. Ghim `google-genai>=1.30,<2` trong requirements.txt rồi deploy lại.",
         "quota": f"{what}: hết hạn mức/quota API (429). Đợi một lúc, giảm số cảnh hoặc bật thanh toán cho key Google AI Studio.",
         "auth": f"{what}: GEMINI_API_KEY sai hoặc chưa có quyền dùng chức năng này (Veo/Imagen thường cần bật thanh toán). Chi tiết: {short}",
-        "model": f"{what}: tên model không tồn tại/không hỗ trợ. Vào Google AI Studio xem tên model hiện hành rồi đặt lại biến GEMINI_*_MODEL. Chi tiết: {short}",
+        "model": f"{what}: model không còn/không hỗ trợ (hệ thống sẽ tự thử model khác). Chi tiết: {short}",
         "safety": f"{what}: nội dung bị bộ lọc an toàn của Google chặn. Hãy đổi mô tả/ý tưởng nhẹ nhàng hơn.",
         "timeout": f"{what}: quá thời gian chờ phản hồi từ Google. Thử lại sau ít phút.",
         "network": f"{what}: mất kết nối hoặc Google đang quá tải. Thử lại sau ít phút.",
@@ -186,6 +196,143 @@ def _call(fn, what: str = "Gemini", tries: int = 4):
     raise friendly_error(last, what) from last
 
 
+# --------------------------------------------------------------------------- #
+# Tự tìm model đang dùng được (hỏi Google + xếp hạng + nhớ model chạy được)
+# --------------------------------------------------------------------------- #
+_models_cache: dict = {"t": 0.0, "key": "", "names": [], "methods": {}, "error": ""}
+_good: dict = {}        # kind -> model đã chạy thành công
+_bad: set = set()       # model bị Google từ chối (404/no longer available)
+
+
+def _configured(kind: str) -> str:
+    return (os.getenv(_ENV[kind], "") or "").strip().replace("models/", "")
+
+
+def list_models(force: bool = False) -> list:
+    """Danh sách tên model Google cho key này (cache 30 phút). Lỗi -> [] (dùng danh sách dự phòng)."""
+    import requests
+
+    key = _api_key()
+    now = time.time()
+    c = _models_cache
+    if not force and c["names"] and c["key"] == key and now - c["t"] < 1800:
+        return c["names"]
+    if not key:
+        return []
+    names, methods, token, err = [], {}, "", ""
+    try:
+        for _ in range(6):
+            params = {"pageSize": 1000}
+            if token:
+                params["pageToken"] = token
+            r = requests.get(f"{API_BASE}/models", params=params, headers={"x-goog-api-key": key}, timeout=20)
+            if r.status_code != 200:
+                err = f"HTTP {r.status_code}: {r.text[:160]}"
+                break
+            data = r.json()
+            for m in data.get("models", []):
+                n = (m.get("name") or "").replace("models/", "")
+                if n:
+                    names.append(n)
+                    methods[n] = m.get("supportedGenerationMethods") or []
+            token = data.get("nextPageToken") or ""
+            if not token:
+                break
+    except Exception as exc:  # noqa: BLE001
+        err = str(exc)[:160]
+    c.update({"t": now, "key": key, "error": err})
+    if names:
+        c.update({"names": names, "methods": methods})
+    return c["names"]
+
+
+def _ver(name: str) -> tuple:
+    m = re.search(r"(\d+(?:\.\d+)*)", name)
+    return tuple(int(x) for x in m.group(1).split(".")) if m else (0,)
+
+
+def _rank(kind: str, names: list) -> list:
+    out = []
+    for n in names:
+        low = n.lower()
+        if kind == "text":
+            if not re.match(r"^gemini-\d+(\.\d+)?-flash(-lite)?(-preview[\w.-]*)?$", low):
+                continue
+            if any(x in low for x in ("image", "tts", "live", "audio", "omni")):
+                continue
+            key = ("lite" in low, tuple(-x for x in _ver(low)), "preview" in low)
+        elif kind == "image":
+            if not (low.startswith("gemini-") and "image" in low) or any(x in low for x in ("live", "tts", "audio")):
+                continue
+            key = ("lite" in low, tuple(-x for x in _ver(low)), "preview" in low)
+        elif kind == "tts":
+            if not (low.startswith("gemini-") and "tts" in low):
+                continue
+            key = ("lite" in low, tuple(-x for x in _ver(low)), "preview" in low)
+        else:  # video
+            if "omni" in low and "flash" in low:
+                key = (0, tuple(-x for x in _ver(low)), "preview" in low)
+            elif low.startswith("veo-"):
+                key = (1, tuple(-x for x in _ver(low)), "preview" in low)
+            else:
+                continue
+        out.append((key, n))
+    out.sort(key=lambda t: t[0])
+    return [n for _, n in out]
+
+
+def model_candidates(kind: str, limit: int = 5) -> list:
+    """Thứ tự thử: model đã chạy được -> biến môi trường -> danh sách xếp hạng từ Google -> danh sách dự phòng."""
+    cands = []
+    if _good.get(kind):
+        cands.append(_good[kind])
+    cfg = _configured(kind)
+    if cfg and cfg not in _bad:
+        cands.append(cfg)
+    try:
+        names = list_models()
+    except Exception:  # noqa: BLE001
+        names = []
+    cands += [n for n in _rank(kind, names) if n not in _bad]
+    cands += [n for n in _STATIC[kind] if n not in _bad and (not names or n in names)]
+    seen, uniq = set(), []
+    for n in cands:
+        if n and n not in seen:
+            seen.add(n)
+            uniq.append(n)
+    if not uniq:  # mọi thứ đều bị loại -> cho thử lại từ đầu thay vì kẹt vĩnh viễn
+        _bad.clear()
+        uniq = list(dict.fromkeys(([cfg] if cfg else []) + _STATIC[kind]))
+    return uniq[:limit]
+
+
+def _try_models(kind: str, fn, what: str, tries: int = 3):
+    """Chạy fn(client, model) lần lượt với từng model ứng viên; 404/hết quota riêng của model -> thử model kế tiếp."""
+    last: AIError | None = None
+    tried = []
+    for model in model_candidates(kind):
+        try:
+            res = _call(lambda c, m=model: fn(c, m), what, tries=tries)
+            if _good.get(kind) != model:
+                log.info("%s: dùng model %s", what, model)
+            _good[kind] = model
+            return res
+        except AIError as exc:
+            last = exc
+            tried.append(model)
+            if exc.kind == "model":
+                _bad.add(model)
+                if _good.get(kind) == model:
+                    _good.pop(kind, None)
+                continue
+            if exc.kind == "quota" and len(tried) < 3:
+                continue
+            raise
+    msg = f"{what}: đã thử các model {', '.join(tried) or '(không có)'} nhưng đều không dùng được. " \
+          "Kiểm tra GEMINI_API_KEY còn hiệu lực và tài khoản có quyền dùng model này (bấm 🩺 Kiểm tra AI)."
+    raise AIError(msg, "model") from last
+
+
 def _parse_json(raw: str) -> dict:
     raw = (raw or "").strip()
     raw = re.sub(r"^```(?:json)?|```$", "", raw, flags=re.M).strip()
@@ -211,9 +358,10 @@ def gen_json(prompt: str) -> dict:
 
     last: Exception | None = None
     for _ in range(2):  # lần 2 khi JSON hỏng/bị cắt
-        resp = _call(
-            lambda c: c.models.generate_content(
-                model=TEXT_MODEL(),
+        resp = _try_models(
+            "text",
+            lambda c, m: c.models.generate_content(
+                model=m,
                 contents=prompt,
                 config=types.GenerateContentConfig(response_mime_type="application/json", temperature=0.8),
             ),
@@ -325,79 +473,162 @@ Trả về JSON:
 # --------------------------------------------------------------------------- #
 # 3) Ảnh (thumbnail / poster) bằng AI
 # --------------------------------------------------------------------------- #
-def _gemini_image_bytes(prompt: str, aspect: str) -> bytes:
-    """Đường dự phòng: tạo ảnh bằng model Gemini (generate_content) - chạy được cả khi SDK mới không còn generate_images."""
-    from google.genai import types
-
-    def _go(c):
-        try:
-            cfg = types.GenerateContentConfig(response_modalities=["IMAGE"], image_config=types.ImageConfig(aspect_ratio=aspect))
-        except Exception:  # SDK cũ chưa có image_config
-            cfg = types.GenerateContentConfig(response_modalities=["IMAGE", "TEXT"])
-        return c.models.generate_content(model=IMAGE_FALLBACK_MODEL(), contents=prompt[:900], config=cfg)
-
-    resp = _call(_go, "Tạo ảnh AI (Gemini)", tries=3)
+def _extract_image(resp):
     for cand in getattr(resp, "candidates", None) or []:
         for part in getattr(getattr(cand, "content", None), "parts", None) or []:
             data = getattr(getattr(part, "inline_data", None), "data", None)
             if data:
                 return data
-    raise AIError("Tạo ảnh AI: không có ảnh trả về (prompt có thể bị bộ lọc an toàn chặn).", "safety")
+    return None
 
 
 def generate_image_bytes(prompt: str, aspect: str = "16:9") -> bytes:
+    """Ảnh AI: model ảnh Gemini (Nano Banana) mới nhất; Imagen chỉ còn là đường dự phòng cuối."""
     from google.genai import types
 
+    def _go(c, model):
+        try:
+            cfg = types.GenerateContentConfig(response_modalities=["IMAGE"], image_config=types.ImageConfig(aspect_ratio=aspect))
+        except Exception:  # SDK cũ chưa có image_config
+            cfg = types.GenerateContentConfig(response_modalities=["IMAGE", "TEXT"])
+        return c.models.generate_content(model=model, contents=prompt[:900], config=cfg)
+
     try:
+        resp = _try_models("image", _go, "Tạo ảnh AI", tries=3)
+        data = _extract_image(resp)
+        if data:
+            return data
+        raise AIError("Tạo ảnh AI: không có ảnh trả về (prompt có thể bị bộ lọc an toàn chặn).", "safety")
+    except AIError as exc:
+        if exc.kind not in ("model", "sdk"):
+            raise
+        imagen = [n for n in list_models() if n.startswith("imagen-")]
+        if not imagen:
+            raise
+        log.warning("Model ảnh Gemini không dùng được (%s), thử %s", exc, imagen[0])
         resp = _call(
             lambda c: c.models.generate_images(
-                model=IMAGE_MODEL(),
-                prompt=prompt[:900],
-                config=types.GenerateImagesConfig(number_of_images=1, aspect_ratio=aspect),
+                model=imagen[0], prompt=prompt[:900], config=types.GenerateImagesConfig(number_of_images=1, aspect_ratio=aspect)
             ),
-            "Tạo ảnh AI",
-            tries=3,
+            "Tạo ảnh AI (Imagen)",
+            tries=2,
         )
-    except AIError as exc:
-        if exc.kind in ("sdk", "model"):  # Imagen không dùng được -> thử model ảnh của Gemini
-            log.warning("Imagen không dùng được (%s), chuyển sang %s", exc.kind, IMAGE_FALLBACK_MODEL())
-            return _gemini_image_bytes(prompt, aspect)
-        raise
-    imgs = getattr(resp, "generated_images", None) or []
-    if not imgs or not getattr(imgs[0], "image", None) or not imgs[0].image.image_bytes:
-        raise AIError("Tạo ảnh AI: không có ảnh trả về (prompt có thể bị bộ lọc an toàn chặn).", "safety")
-    return imgs[0].image.image_bytes
+        imgs = getattr(resp, "generated_images", None) or []
+        if not imgs or not getattr(imgs[0], "image", None) or not imgs[0].image.image_bytes:
+            raise AIError("Tạo ảnh AI: không có ảnh trả về.", "safety") from exc
+        return imgs[0].image.image_bytes
 
 
 # --------------------------------------------------------------------------- #
 # 4) Video bằng Veo
 # --------------------------------------------------------------------------- #
-def generate_video_clip(prompt: str, out_path: str, aspect: str = "16:9", on_tick=None) -> str:
-    """Tạo 1 clip ~8s, lưu ra out_path (.mp4). Chạy lâu (1-5 phút) -> chỉ gọi trong job nền.
+class _HttpErr(Exception):
+    """Lỗi HTTP từ REST - có .code để _classify nhận ra 404/429/403."""
 
-    on_tick(giây_đã_chờ) được gọi mỗi lần hỏi trạng thái - pipeline dùng để cập nhật tiến độ và cho phép hủy job.
-    """
+    def __init__(self, code: int, body: str):
+        super().__init__(f"{code}: {body[:400]}")
+        self.code = code
+
+
+def _find_video(node):
+    """Tìm khối video (data base64 hoặc uri) ở bất kỳ chỗ nào trong JSON trả về của Interactions API."""
+    if isinstance(node, dict):
+        if node.get("type") == "video" and (node.get("data") or node.get("uri")):
+            return node
+        ov = node.get("output_video")
+        if isinstance(ov, dict) and (ov.get("data") or ov.get("uri")):
+            return ov
+        for v in node.values():
+            r = _find_video(v)
+            if r:
+                return r
+    elif isinstance(node, list):
+        for v in node:
+            r = _find_video(v)
+            if r:
+                return r
+    return None
+
+
+def _omni_request(model: str, prompt: str, aspect: str, duration: int, image_b64: str | None = None) -> bytes:
+    """Gọi Gemini Omni (Interactions API) bằng REST - không phụ thuộc phiên bản SDK. Trả về bytes mp4."""
+    import base64
+    import requests
+
+    key = _api_key()
+    headers = {"x-goog-api-key": key, "Content-Type": "application/json"}
+    fmt = {"type": "video", "aspect_ratio": aspect if aspect in ("9:16", "16:9") else "16:9", "duration": f"{max(3, min(int(duration), 15))}s"}
+    inp = prompt[:1800]
+    if image_b64:
+        inp = [{"type": "image", "data": image_b64, "mime_type": "image/jpeg"}, {"type": "text", "text": prompt[:1800]}]
+    body = {"model": model, "input": inp, "response_format": fmt}
+    r = requests.post(f"{API_BASE}/interactions", headers=headers, json=body, timeout=(15, 600))
+    if r.status_code >= 400 and "duration" in r.text.lower() and "duration" in fmt:
+        fmt.pop("duration")  # model không nhận duration -> để mặc định
+        r = requests.post(f"{API_BASE}/interactions", headers=headers, json=body, timeout=(15, 600))
+    if r.status_code >= 400:
+        raise _HttpErr(r.status_code, r.text)
+    data = r.json()
+    # có thể trả về trạng thái đang chạy -> hỏi lại tới khi xong
+    waited = 0
+    while not _find_video(data) and str(data.get("status", "")).lower() in ("in_progress", "queued", "running", "pending") and data.get("id"):
+        if waited > VIDEO_TIMEOUT:
+            raise AIError("Omni xử lý quá lâu (>10 phút). Thử lại sau.", "timeout")
+        time.sleep(VIDEO_POLL_SECONDS)
+        waited += VIDEO_POLL_SECONDS
+        g = requests.get(f"{API_BASE}/interactions/{data['id']}", headers=headers, timeout=60)
+        if g.status_code >= 400:
+            raise _HttpErr(g.status_code, g.text)
+        data = g.json()
+    if str(data.get("status", "")).lower() in ("failed", "cancelled", "error"):
+        raise _HttpErr(400, f"{data.get('error') or data}")
+    vid = _find_video(data)
+    if not vid:
+        raise AIError("Omni không trả về video (prompt có thể bị bộ lọc an toàn chặn). Hãy đổi mô tả.", "safety")
+    if vid.get("data"):
+        return base64.b64decode(vid["data"])
+    uri = vid["uri"]
+    d = requests.get(uri, headers={"x-goog-api-key": key}, timeout=300, allow_redirects=True)
+    if d.status_code >= 400:
+        raise _HttpErr(d.status_code, d.text)
+    return d.content
+
+
+def _run_with_ticks(work, on_tick):
+    """Chạy work() ở luồng riêng, gọi on_tick(giây) mỗi ~10s để cập nhật tiến độ/cho phép hủy job."""
+    box: dict = {}
+
+    def _t():
+        try:
+            box["v"] = work()
+        except BaseException as exc:  # noqa: BLE001
+            box["e"] = exc
+
+    th = threading.Thread(target=_t, daemon=True)
+    th.start()
+    waited = 0
+    while th.is_alive():
+        th.join(VIDEO_POLL_SECONDS)
+        if th.is_alive():
+            waited += VIDEO_POLL_SECONDS
+            if on_tick:
+                on_tick(waited)  # có thể raise JobCancelled -> bỏ luồng nền
+            if waited > VIDEO_TIMEOUT + 60:
+                raise AIError("Xử lý video quá lâu (>10 phút). Thử lại sau.", "timeout")
+    if "e" in box:
+        raise box["e"]
+    return box["v"]
+
+
+def _veo_clip(model: str, prompt: str, out_path: str, aspect: str, on_tick=None) -> str:
+    """Dự phòng: Veo qua SDK (chỉ dùng nếu tài khoản vẫn còn Veo)."""
     from google.genai import types
 
-    def _start(asp):
-        return _call(
-            lambda c: c.models.generate_videos(
-                model=VIDEO_MODEL(), prompt=prompt[:1400], config=types.GenerateVideosConfig(aspect_ratio=asp)
-            ),
-            "Veo",
-            tries=3,
-        )
-
-    try:
-        op = _start(aspect)
-    except AIError as exc:
-        if aspect != "16:9" and not exc.fatal and exc.kind != "safety":  # một số model Veo chưa hỗ trợ 9:16 -> quay 16:9 rồi cắt dọc bằng ffmpeg
-            log.warning("Veo không nhận tỉ lệ %s, thử 16:9: %s", aspect, exc)
-            op = _start("16:9")
-        else:
-            raise
-
-    waited, poll_errors = 0, 0
+    op = _call(
+        lambda c: c.models.generate_videos(model=model, prompt=prompt[:1400], config=types.GenerateVideosConfig(aspect_ratio=aspect)),
+        "Veo", tries=2,
+    )
+    waited = 0
     while not op.done:
         if waited > VIDEO_TIMEOUT:
             raise AIError("Veo xử lý quá lâu (>10 phút). Thử lại sau.", "timeout")
@@ -405,22 +636,12 @@ def generate_video_clip(prompt: str, out_path: str, aspect: str = "16:9", on_tic
         waited += VIDEO_POLL_SECONDS
         if on_tick:
             on_tick(waited)
-        try:
-            op = _client().operations.get(op)
-            poll_errors = 0
-        except Exception as exc:  # noqa: BLE001 - lỗi mạng thoáng qua khi hỏi trạng thái không được làm hỏng cả cảnh
-            if _is_closed(exc):
-                _client(fresh=True)
-            poll_errors += 1
-            log.warning("Hỏi trạng thái Veo lỗi (%s/6): %s", poll_errors, str(exc)[:120])
-            if poll_errors >= 6:
-                raise friendly_error(exc, "Veo") from exc
-
+        op = _client().operations.get(op)
     if getattr(op, "error", None):
         raise friendly_error(RuntimeError(f"{op.error}"), "Veo")
     vids = getattr(getattr(op, "response", None), "generated_videos", None) or []
     if not vids:
-        raise AIError("Veo không trả về video (prompt có thể bị bộ lọc an toàn chặn). Hãy đổi mô tả.", "safety")
+        raise AIError("Veo không trả về video (prompt có thể bị bộ lọc an toàn chặn).", "safety")
     video = vids[0].video
 
     def _download(c):
@@ -429,9 +650,66 @@ def generate_video_clip(prompt: str, out_path: str, aspect: str = "16:9", on_tic
         video.save(out_path)
 
     _call(_download, "Tải video Veo", tries=3)
-    if not os.path.exists(out_path) or os.path.getsize(out_path) < 2000:
-        raise AIError("Veo trả về file video rỗng/hỏng. Hãy thử lại.", "other")
     return out_path
+
+
+def generate_video_clip(prompt: str, out_path: str, aspect: str = "16:9", on_tick=None, duration: int = 8) -> str:
+    """Tạo 1 clip (mặc định ~8s) lưu ra out_path (.mp4). Chạy lâu (1-5 phút) -> chỉ gọi trong job nền.
+
+    Dùng Gemini Omni (model video hiện hành); nếu model bị gỡ sẽ tự thử model khác, cuối cùng mới tới Veo.
+    on_tick(giây_đã_chờ) được gọi định kỳ để pipeline cập nhật tiến độ và cho phép hủy job.
+    """
+    if not ai_available():
+        raise AIUnavailable("Chưa đặt GEMINI_API_KEY nên chưa tạo được video AI.")
+    full_prompt = (prompt.strip() + ". Single continuous cinematic shot, no scene cuts, no on-screen text, no dialogue, no subtitles.")[:1800]
+    last: AIError | None = None
+    tried = []
+    for model in model_candidates("video", limit=5):
+        try:
+            if model.startswith("veo-"):
+                data = None
+                _run_with_ticks(lambda m=model: _veo_clip(m, prompt, out_path, aspect, None), on_tick)
+            else:
+                data = _run_with_ticks(lambda m=model: _omni_request(m, full_prompt, aspect, duration), on_tick)
+                with open(out_path, "wb") as f:
+                    f.write(data)
+            if not os.path.exists(out_path) or os.path.getsize(out_path) < 2000:
+                raise AIError("AI trả về file video rỗng/hỏng. Hãy thử lại.", "other")
+            _good["video"] = model
+            return out_path
+        except AIError as exc:
+            last = exc
+        except Exception as exc:  # noqa: BLE001
+            if exc.__class__.__name__ == "JobCancelled":
+                raise
+            last = friendly_error(exc, "Tạo video AI")
+            if last.kind == "network" and not _is_closed(exc):
+                # lỗi mạng thoáng qua: thử lại đúng model này 1 lần
+                try:
+                    time.sleep(5)
+                    data = _run_with_ticks(lambda m=model: _omni_request(m, full_prompt, aspect, duration), on_tick) if not model.startswith("veo-") else None
+                    if data:
+                        with open(out_path, "wb") as f:
+                            f.write(data)
+                        _good["video"] = model
+                        return out_path
+                except Exception as exc2:  # noqa: BLE001
+                    if exc2.__class__.__name__ == "JobCancelled":
+                        raise
+                    last = friendly_error(exc2, "Tạo video AI")
+        tried.append(model)
+        if last and last.kind in ("model", "sdk"):
+            _bad.add(model)
+            if _good.get("video") == model:
+                _good.pop("video", None)
+            continue
+        if last and last.kind == "quota" and len(tried) < 2 and not last.fatal:
+            continue
+        raise last
+    raise AIError(
+        f"Tạo video AI: đã thử {', '.join(tried) or 'các model video'} nhưng tài khoản/key chưa dùng được. "
+        "Video AI cần API key có bật thanh toán (Gemini Omni). Bấm 🩺 Kiểm tra AI để xem chi tiết; "
+        "trong lúc chờ, hệ thống vẫn dựng video bằng ảnh + giọng đọc.", "model") from last
 
 
 # --------------------------------------------------------------------------- #
@@ -441,9 +719,10 @@ def speak(text: str, out_wav: str, voice: str = "Kore") -> str:
     """Tạo giọng đọc, lỗi thì raise AIError (pipeline tự quyết định bỏ tiếng)."""
     from google.genai import types
 
-    resp = _call(
-        lambda c: c.models.generate_content(
-            model=TTS_MODEL(),
+    resp = _try_models(
+        "tts",
+        lambda c, m: c.models.generate_content(
+            model=m,
             contents=text[:1500],
             config=types.GenerateContentConfig(
                 response_modalities=["AUDIO"],
@@ -501,38 +780,38 @@ JSON: {{"description":"...","genres":["..."]}}"""
 # 7) Chẩn đoán nhanh (nút "Kiểm tra AI" ở admin)
 # --------------------------------------------------------------------------- #
 def diagnose() -> dict:
-    """Kiểm tra key + từng tên model có tồn tại không. Không tốn phí tạo ảnh/video."""
+    """Kiểm tra key + tự dò model hiện hành. Không tốn phí tạo ảnh/video."""
     out = {"has_key": ai_available(), "text": {}, "models": {}, "library": ""}
     try:
         import google.genai as g
 
         out["library"] = getattr(g, "__version__", "")
-        try:
-            if int(out["library"].split(".")[0]) >= 2:
-                out["library_warning"] = "SDK google-genai >= 2 không gọi được Veo/Imagen bằng API key thường. Hãy ghim google-genai>=1.30,<2 trong requirements.txt."
-        except Exception:
-            pass
     except Exception as exc:  # noqa: BLE001
         out["text"] = {"ok": False, "error": f"Chưa cài thư viện google-genai: {exc}"}
         return out
     if not out["has_key"]:
         out["text"] = {"ok": False, "error": "Chưa đặt GEMINI_API_KEY."}
         return out
+    _bad.clear()  # cho phép dò lại mọi model khi người quản trị bấm kiểm tra
+    names = list_models(force=True)
+    out["models_error"] = _models_cache.get("error", "") if not names else ""
+    out["model_count"] = len(names)
     t0 = time.time()
     try:
-        resp = _call(lambda c: c.models.generate_content(model=TEXT_MODEL(), contents="Trả lời đúng 1 từ: OK"), "Kiểm tra", tries=2)
-        out["text"] = {"ok": True, "ms": int((time.time() - t0) * 1000), "reply": (getattr(resp, "text", "") or "").strip()[:40]}
+        resp = _try_models("text", lambda c, m: c.models.generate_content(model=m, contents="Trả lời đúng 1 từ: OK"), "Kiểm tra", tries=2)
+        out["text"] = {"ok": True, "ms": int((time.time() - t0) * 1000), "reply": (getattr(resp, "text", "") or "").strip()[:40], "model": _good.get("text", "")}
     except Exception as exc:  # noqa: BLE001
         out["text"] = {"ok": False, "error": str(exc)[:300]}
-    wanted = {"Văn bản": TEXT_MODEL(), "Ảnh": IMAGE_MODEL(), "Video (Veo)": VIDEO_MODEL(), "Giọng đọc": TTS_MODEL()}
-    try:
-        names = set()
-        for m in _client().models.list():
-            names.add((getattr(m, "name", "") or "").replace("models/", ""))
-        for label, name in wanted.items():
-            out["models"][label] = {"name": name, "exists": name in names}
-    except Exception as exc:  # noqa: BLE001
-        for label, name in wanted.items():
-            out["models"][label] = {"name": name, "exists": None}
-        out["models_error"] = str(exc)[:200]
+    labels = {"text": "Văn bản", "image": "Ảnh", "video": "Video", "tts": "Giọng đọc"}
+    for kind, label in labels.items():
+        cands = model_candidates(kind)
+        cfg = _configured(kind)
+        use = _good.get(kind) or (cands[0] if cands else "")
+        out["models"][label] = {
+            "name": use,
+            "configured": cfg,
+            "replaced": bool(cfg and cfg != use),
+            "exists": (use in names) if names else None,
+            "candidates": cands[:4],
+        }
     return out

@@ -337,16 +337,16 @@ def _review(ctx, job, p, warns) -> dict:
 
             if use_veo and not dead["veo"]:
                 try:
-                    _step(ctx, job, pct, f"Veo đang quay cảnh {i + 1}/{len(scenes)} (1-5 phút)...")
+                    _step(ctx, job, pct, f"AI đang quay cảnh {i + 1}/{len(scenes)} (1-5 phút)...")
                     bg = ai.generate_video_clip(
                         sc["visual_prompt"] or title, os.path.join(tmp, f"v{i}.mp4"), aspect="9:16",
-                        on_tick=lambda w, i=i, pct=pct: _step(ctx, job, pct, f"Veo đang quay cảnh {i + 1}/{len(scenes)}... đã chờ {w // 60}p{w % 60:02d}s"),
+                        on_tick=lambda w, i=i, pct=pct: _step(ctx, job, pct, f"AI đang quay cảnh {i + 1}/{len(scenes)}... đã chờ {w // 60}p{w % 60:02d}s"),
                     )
                     used["veo"] += 1
                 except JobCancelled:
                     raise
                 except Exception as exc:  # noqa: BLE001
-                    _warn(warns, f"Cảnh {i + 1}: Veo lỗi - {str(exc)[:160]}; dùng ảnh thay thế.")
+                    _warn(warns, f"Cảnh {i + 1}: Video AI lỗi - {str(exc)[:160]}; dùng ảnh thay thế.")
                     fails["veo"] += 1
                     dead["veo"] = bool(getattr(exc, "fatal", False)) or fails["veo"] >= 2
 
@@ -422,7 +422,7 @@ def _review(ctx, job, p, warns) -> dict:
 # --------------------------------------------------------------------------- #
 def _movie(ctx, job, p, warns) -> dict:
     if not ai.ai_available():
-        raise ai.AIUnavailable("Tạo phim AI cần GEMINI_API_KEY (Veo). Hãy đặt biến môi trường trên Render.")
+        raise ai.AIUnavailable("Tạo phim AI cần GEMINI_API_KEY (video AI). Hãy đặt biến môi trường trên Render.")
     if not mt.ffmpeg_ok():
         raise RuntimeError("Máy chủ chưa cài ffmpeg nên chưa ghép được phim (cần deploy bằng Docker).")
     _step(ctx, job, 5, "AI đang viết kịch bản phim...")
@@ -434,11 +434,11 @@ def _movie(ctx, job, p, warns) -> dict:
             pct = 10 + int(70 * i / len(scenes))
             raw, last_exc = None, None
             for attempt in range(2):  # mỗi cảnh thử tối đa 2 lần (lỗi tạm thời của Veo khá hay gặp)
-                _step(ctx, job, pct, f"Veo đang quay cảnh {i + 1}/{len(scenes)} (mỗi cảnh 1-5 phút)" + (" - thử lại lần 2..." if attempt else "..."))
+                _step(ctx, job, pct, f"AI đang quay cảnh {i + 1}/{len(scenes)} (mỗi cảnh 1-5 phút)" + (" - thử lại lần 2..." if attempt else "..."))
                 try:
                     raw = ai.generate_video_clip(
                         sc["visual_prompt"], os.path.join(tmp, f"raw{i}_{attempt}.mp4"), aspect="16:9",
-                        on_tick=lambda w, i=i, pct=pct: _step(ctx, job, pct, f"Veo đang quay cảnh {i + 1}/{len(scenes)}... đã chờ {w // 60}p{w % 60:02d}s"),
+                        on_tick=lambda w, i=i, pct=pct: _step(ctx, job, pct, f"AI đang quay cảnh {i + 1}/{len(scenes)}... đã chờ {w // 60}p{w % 60:02d}s"),
                     )
                     break
                 except JobCancelled:
@@ -458,7 +458,7 @@ def _movie(ctx, job, p, warns) -> dict:
             except Exception as exc:  # noqa: BLE001
                 _warn(warns, f"Cảnh {i + 1} không xử lý được: {str(exc)[-140:]}")
         if not norm:
-            raise RuntimeError("Không quay được cảnh nào. " + (warns[-1] if warns else "Hãy kiểm tra GEMINI_API_KEY/model Veo."))
+            raise RuntimeError("Không quay được cảnh nào. " + (warns[-1] if warns else "Hãy kiểm tra GEMINI_API_KEY/model video."))
 
         _step(ctx, job, 85, "Đang ghép phim...")
         final = os.path.join(tmp, "film.mp4")

@@ -543,6 +543,23 @@ def _sync_episodes_from_form(movie: Movie, form) -> None:
 # --------------------------------------------------------------------------- #
 # Trang chủ
 # --------------------------------------------------------------------------- #
+
+def _genre_tags(raw: str) -> list:
+    """'Hành động, báo thù.' -> ['Hành động', 'Báo thù'] (tách theo , ; / | và bỏ dấu chấm cuối)."""
+    out, seen = [], set()
+    for part in re.split(r"[,;/|]", raw or ""):
+        t = re.sub(r"\s+", " ", part).strip(" .\t")
+        if len(t) < 2:
+            continue
+        k = _fold(t)
+        if k not in seen:
+            seen.add(k)
+            out.append(t[:1].upper() + t[1:])
+    return out
+
+
+GENRE_TOP_N = 8  # số thể loại hiện sẵn trên trang chủ; còn lại nằm trong nút "Thêm"
+
 def _build_home_context():
     selected_genre = (request.args.get("genre") or "").strip()
     section = (request.args.get("section") or "all").strip().lower()
@@ -551,14 +568,24 @@ def _build_home_context():
     audio = (request.args.get("audio") or "").strip()
     page = request.args.get("page", 1, type=int) or 1
 
-    genre_rows = db.session.query(Movie.genre).distinct().all()
-    genres, seen = [], set()
-    for (g,) in genre_rows:
-        g = (g or "").strip()
-        if g and g.lower() not in seen:
-            seen.add(g.lower())
-            genres.append(g)
-    genres.sort(key=lambda s: s.lower())
+    genre_rows = db.session.query(Movie.id, Movie.genre).all()
+    tag_count, tag_name, movie_tags = {}, {}, {}
+    for mid, g in genre_rows:
+        tags = _genre_tags(g)
+        movie_tags[mid] = {_fold(t) for t in tags}
+        for t in tags:
+            k = _fold(t)
+            tag_count[k] = tag_count.get(k, 0) + 1
+            tag_name.setdefault(k, t)
+    ordered = sorted(tag_count, key=lambda k: (-tag_count[k], k))
+    genres_all = [tag_name[k] for k in ordered]
+    top_genres = genres_all[:GENRE_TOP_N]
+    more_genres = sorted(genres_all[GENRE_TOP_N:], key=lambda x: _fold(x))
+    # đang chọn một thể loại ít xem -> vẫn hiện nó ở hàng chính để người dùng thấy mình đang lọc gì
+    if selected_genre and _fold(selected_genre) in tag_name and tag_name[_fold(selected_genre)] not in top_genres:
+        top_genres = top_genres + [tag_name[_fold(selected_genre)]]
+        more_genres = [g for g in more_genres if _fold(g) != _fold(selected_genre)]
+    genres = genres_all
 
     years = [
         y for (y,) in db.session.query(Movie.release_year).distinct().order_by(Movie.release_year.desc()).all() if y
@@ -584,7 +611,8 @@ def _build_home_context():
 
     q = Movie.query
     if selected_genre and selected_genre.lower() != "all":
-        q = q.filter(func.lower(Movie.genre) == selected_genre.lower())
+        gk = _fold(selected_genre)
+        q = q.filter(Movie.id.in_([mid for mid, ks in movie_tags.items() if gk in ks] or [0]))
     if year:
         q = q.filter(Movie.release_year == year)
     if audio:
@@ -638,6 +666,9 @@ def _build_home_context():
         "hot_movies": recommended_movies,
         "ranked_movies": ranked_movies,
         "genres": genres,
+        "top_genres": top_genres,
+        "more_genres": more_genres,
+        "genre_counts": {tag_name[k]: c for k, c in tag_count.items()},
         "years": years,
         "selected_genre": selected_genre,
         "selected_year": year,
@@ -1343,6 +1374,37 @@ def delete_movie(movie_id: int):
 # --------------------------------------------------------------------------- #
 # Admin: dashboard + quản lý người dùng
 # --------------------------------------------------------------------------- #
+@app.route("/admin/tools/normalize-genres", methods=["POST"])
+def admin_normalize_genres():
+    """Làm sạch thể loại: 'Hành động, báo thù.' -> 'Hành động, Báo thù' (tối đa 3 thể loại/phim, bỏ trùng)."""
+    guard = _require_admin()
+    if guard:
+        return guard
+    changed = 0
+    for m in Movie.query.all():
+        tags = _genre_tags(m.genre)[:3]
+        new = ", ".join(tags) if tags else "Tổng hợp"
+        if new != (m.genre or ""):
+            m.genre = new
+            changed += 1
+    db.session.commit()
+    flash(f"Đã chuẩn hóa thể loại cho {changed} phim.", "success")
+    return redirect(url_for("admin_dashboard"))
+
+
+@app.route("/admin/tools/refresh-ai-models", methods=["POST"])
+def admin_refresh_ai_models():
+    """Xóa bộ nhớ đệm model AI: lần gọi sau hệ thống dò lại danh sách model mới nhất từ Google."""
+    guard = _require_admin()
+    if guard:
+        return guard
+    ai_engine._good.clear()
+    ai_engine._bad.clear()
+    ai_engine._models_cache.update({"t": 0.0, "names": []})
+    flash("Đã làm mới danh sách model AI. Lần tạo AI tiếp theo sẽ tự chọn model mới nhất.", "success")
+    return redirect(url_for("admin_dashboard"))
+
+
 @app.route("/admin/dashboard")
 def admin_dashboard():
     guard = _require_admin()
@@ -1387,8 +1449,24 @@ def admin_dashboard():
     no_episode = [m for m in Movie.query.order_by(Movie.id.desc()).limit(200).all() if not m.episodes][:10]
 
     open_reports = LinkReport.query.filter_by(resolved=False).order_by(LinkReport.id.desc()).limit(15).all()
+    try:
+        day_ago = now - timedelta(hours=24)
+        ai_status = {
+            "key": ai_engine.ai_available(),
+            "ffmpeg": media_tools.ffmpeg_ok(),
+            "cloudinary": is_cloudinary_ready(),
+            "jobs_24h": AIJob.query.filter(AIJob.created_at >= day_ago).count(),
+            "errors_24h": AIJob.query.filter(AIJob.created_at >= day_ago, AIJob.status == "error").count(),
+            "running": AIJob.query.filter(AIJob.status.in_(["queued", "running"])).count(),
+        }
+    except Exception:
+        log.exception("Không đọc được trạng thái AI")
+        ai_status = None
+    genre_dirty = sum(1 for (g,) in db.session.query(Movie.genre).all() if g and (g.strip() != ", ".join(_genre_tags(g)[:3])))
     return render_template(
         "admin_dashboard.html",
+        ai_status=ai_status,
+        genre_dirty=genre_dirty,
         open_reports=open_reports,
         stats=stats,
         chart=chart,

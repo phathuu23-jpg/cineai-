@@ -47,3 +47,17 @@ vào Google AI Studio xem tên model hiện hành rồi đặt lại biến môi
 **Video không còn chết vì một chi tiết nhỏ:** kịch bản AI lỗi -> kịch bản mẫu; mỗi cảnh Veo -> ảnh AI -> poster -> nền gradient; giọng đọc lỗi -> dựng không tiếng; ffmpeg lỗi -> chế độ an toàn; Cloudinary lỗi -> lưu cục bộ. Dịch vụ lỗi 2 lần liên tiếp tự tắt cho các cảnh sau. Mọi sự cố hiện ở mục "cảnh báo" của job.
 
 **Quản trị AI Studio mới:** theo dõi tiến độ trực tiếp, Hủy / Chạy lại / Xóa job, tải & copy link video, ước tính thời gian, gợi ý cách khắc phục theo từng lỗi, nút **🩺 Kiểm tra AI** (thử gọi Gemini thật + kiểm tra tên 4 model + phiên bản thư viện), tự đăng review kèm poster tự tạo.
+
+## Bản v4 – tự chọn model AI, sửa tạo video, gọn thể loại, dễ quản trị
+**Lỗi trong ảnh kiểm tra:** biến môi trường `GEMINI_TEXT_MODEL=gemini-2.5-pro` (Google đã khóa với tài khoản mới), `GEMINI_VIDEO_MODEL=veo-2.0-generate-001`
+và `GEMINI_IMAGE_MODEL=imagen-3.0-generate-002` (Google đã gỡ Veo 2/3 và Imagen 3/4).
+- **Không cần tự tìm tên model nữa.** `ai_engine.py` hỏi Google danh sách model đang có cho key, xếp hạng theo phiên bản mới nhất,
+  thử biến môi trường trước, gặp 404/"no longer available" thì tự chuyển model khác và nhớ model chạy được.
+  Khuyến nghị: **xóa 4 biến `GEMINI_*_MODEL` trên Render** (hoặc để nguyên, vẫn tự sửa).
+- **Video AI** dùng Gemini Omni (Interactions API, gọi REST nên không phụ thuộc phiên bản SDK), tự dự phòng Veo nếu tài khoản còn.
+  Cần API key bật thanh toán; nếu chưa có, video review vẫn dựng từ ảnh + giọng đọc.
+- **Ảnh AI** dùng model ảnh Gemini (Nano Banana) mới nhất; Imagen chỉ là dự phòng cuối.
+- **Thể loại trang chủ:** tách "Hành động, báo thù" thành từng thể loại riêng, đếm số phim, chỉ hiện 8 thể loại nhiều phim nhất,
+  còn lại trong nút "Thêm thể loại" (có ô tìm). Chỉnh số hiện sẵn bằng `GENRE_TOP_N` trong `app.py`.
+- **Quản trị:** Dashboard có "Công cụ nhanh": chuẩn hóa thể loại hàng loạt, làm mới model AI, trạng thái AI/ffmpeg/Cloudinary và số job lỗi 24h.
+  Nút 🩺 Kiểm tra AI giờ hiện model thực sự đang dùng.
