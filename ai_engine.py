@@ -282,19 +282,27 @@ def _rank(kind: str, names: list) -> list:
 
 
 def model_candidates(kind: str, limit: int = 5) -> list:
-    """Thứ tự thử: model đã chạy được -> biến môi trường -> danh sách xếp hạng từ Google -> danh sách dự phòng."""
-    cands = []
-    if _good.get(kind):
-        cands.append(_good[kind])
-    cfg = _configured(kind)
-    if cfg and cfg not in _bad:
-        cands.append(cfg)
+    """Thứ tự thử: model đã chạy được -> biến môi trường -> danh sách xếp hạng từ Google -> danh sách dự phòng.
+
+    Nếu hỏi được Google và biến môi trường trỏ tới model KHÔNG có trong danh sách (đã bị gỡ, vd veo-2.0, imagen-3.0)
+    thì bỏ qua biến đó luôn. Riêng video: Omni có thể không nằm trong models.list nên danh sách dự phòng không bị lọc.
+    """
     try:
         names = list_models()
     except Exception:  # noqa: BLE001
         names = []
+    cfg = _configured(kind)
+    cands = []
+    if _good.get(kind):
+        cands.append(_good[kind])
+    if cfg and cfg not in _bad and (not names or cfg in names or (kind == "video" and "omni" in cfg.lower())):
+        cands.append(cfg)
     cands += [n for n in _rank(kind, names) if n not in _bad]
-    cands += [n for n in _STATIC[kind] if n not in _bad and (not names or n in names)]
+    for n in _STATIC[kind]:
+        if n in _bad:
+            continue
+        if kind == "video" or not names or n in names:
+            cands.append(n)
     seen, uniq = set(), []
     for n in cands:
         if n and n not in seen:
@@ -302,7 +310,7 @@ def model_candidates(kind: str, limit: int = 5) -> list:
             uniq.append(n)
     if not uniq:  # mọi thứ đều bị loại -> cho thử lại từ đầu thay vì kẹt vĩnh viễn
         _bad.clear()
-        uniq = list(dict.fromkeys(([cfg] if cfg else []) + _STATIC[kind]))
+        uniq = list(_STATIC[kind])
     return uniq[:limit]
 
 
@@ -811,7 +819,7 @@ def diagnose() -> dict:
             "name": use,
             "configured": cfg,
             "replaced": bool(cfg and cfg != use),
-            "exists": (use in names) if names else None,
+            "exists": (True if use in names else (None if use.startswith("gemini-omni") else False)) if names else None,
             "candidates": cands[:4],
         }
     return out
