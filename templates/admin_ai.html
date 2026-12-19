@@ -394,8 +394,14 @@ $("diag_go").onclick = async (e) => {
     const yes = (v) => v===true ? '<span class="ok-t">✔ có</span>' : v===false ? '<span class="bad-t">✘ không tìm thấy</span>' : '<span class="muted">không rõ</span>';
     let h = `<div class="panel-title">Kết quả kiểm tra AI</div><table><tr><td>Gọi Gemini (văn bản)</td><td>${d.text&&d.text.ok?`<span class="ok-t">✔ OK · ${d.text.ms}ms</span>`:`<span class="bad-t">✘ ${esc((d.text&&d.text.error)||"lỗi")}</span>`}</td></tr>
       <tr><td>Thư viện google-genai</td><td>${esc(d.library||"?")}</td></tr><tr><td>ffmpeg</td><td>${yes(d.ffmpeg)}</td></tr><tr><td>Cloudinary</td><td>${d.cloudinary?'<span class="ok-t">✔ đã cấu hình</span>':'<span class="bad-t">✘ chưa cấu hình</span>'}</td></tr>`;
-    Object.entries(d.models||{}).forEach(([k,v]) => h += `<tr><td>Model ${esc(k)}</td><td><code>${esc(v.name)}</code> ${yes(v.exists)}</td></tr>`);
-    h += `</table>` + (d.library_warning?`<p class="warn">⚠ ${esc(d.library_warning)}</p>`:"") + (d.models_error?`<p class="hint">Không liệt kê được model: ${esc(d.models_error)}</p>`:"") + `<p class="hint">Model báo “không tìm thấy” → vào Google AI Studio xem tên hiện hành rồi đặt lại biến GEMINI_TEXT_MODEL / GEMINI_IMAGE_MODEL / GEMINI_VIDEO_MODEL / GEMINI_TTS_MODEL.</p>`;
+    Object.entries(d.models||{}).forEach(([k,v]) => {
+      let note = "";
+      if (v.replaced) note = ` <span class="muted">· tự dùng thay cho <s>${esc(v.configured)}</s> (model đó không còn)</span>`;
+      else if (v.configured) note = ` <span class="muted">· theo biến môi trường</span>`;
+      else note = ` <span class="muted">· tự chọn mới nhất</span>`;
+      h += `<tr><td>Model ${esc(k)}</td><td><code>${esc(v.name||"—")}</code> ${v.name?yes(v.exists):'<span class="bad-t">✘ không có model phù hợp</span>'}${note}</td></tr>`;
+    });
+    h += `</table>` + (d.model_count?`<p class="hint">Google đang cung cấp ${d.model_count} model cho key này. Hệ thống tự chọn model mới nhất và tự đổi khi Google gỡ model cũ — bạn không cần sửa biến môi trường GEMINI_*_MODEL (có thể xóa chúng trên Render).</p>`:"") + (d.models_error?`<p class="hint">Không liệt kê được model: ${esc(d.models_error)}</p>`:"") + `<p class="hint">Nếu “Video” báo không có model phù hợp: tạo video AI (Gemini Omni) cần API key bật thanh toán trên Google AI Studio. Khi chưa có, video review vẫn dựng từ ảnh + giọng đọc.</p>`;
     box.innerHTML = h;
   } catch(err){ box.innerHTML = `<span class="bad-t">${esc(err.message)}</span>`; } finally { btn.disabled = false; }
 };

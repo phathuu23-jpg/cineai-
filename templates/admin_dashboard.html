@@ -14,6 +14,30 @@
   <div class="stat"><b>{{ stats.favorites }}</b><span>Lượt yêu thích</span></div>
 </div>
 
+
+<div class="panel">
+  <div class="panel-title">Công cụ nhanh</div>
+  <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;">
+    <form method="POST" action="{{ url_for('admin_normalize_genres') }}" onsubmit="return confirm('Làm sạch & gộp thể loại của tất cả phim (tối đa 3 thể loại/phim)?');">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
+      <button class="btn btn-gold">🏷️ Chuẩn hóa thể loại{% if genre_dirty %} ({{ genre_dirty }} phim cần sửa){% endif %}</button>
+    </form>
+    <form method="POST" action="{{ url_for('admin_refresh_ai_models') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
+      <button class="btn">🔄 Làm mới model AI</button>
+    </form>
+    <a class="btn" href="{{ url_for('admin_ai') }}">🩺 Kiểm tra AI</a>
+  </div>
+  {% if ai_status %}
+  <p class="muted" style="font-size:13px;margin-top:12px;line-height:1.8;">
+    AI: {{ '✔ có API key' if ai_status.key else '✘ chưa có GEMINI_API_KEY' }} ·
+    ffmpeg: {{ '✔' if ai_status.ffmpeg else '✘ (cần deploy Docker)' }} ·
+    Cloudinary: {{ '✔' if ai_status.cloudinary else '✘ (file AI sẽ mất khi restart)' }} ·
+    24h qua: {{ ai_status.jobs_24h }} job{% if ai_status.errors_24h %}, <span style="color:#fca5a5">{{ ai_status.errors_24h }} lỗi</span>{% endif %}{% if ai_status.running %}, {{ ai_status.running }} đang chạy{% endif %}
+  </p>
+  {% endif %}
+</div>
+
 <div class="panel">
   <div class="panel-title">Lượt xem 14 ngày gần nhất</div>
   <div class="bars">

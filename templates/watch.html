@@ -195,7 +195,7 @@
           </div>
 
           <div class="meta-sub">
-            <span>Thể loại: <strong>{{ movie.genre or "Tổng hợp" }}</strong></span>
+            <span>Thể loại: {% for g in (movie.genre or "Tổng hợp").replace(";", ",").split(",") %}{% if g.strip(" .") %}<a href="{{ url_for('index', genre=g.strip(' .')|capitalize) }}" style="color:inherit"><strong>{{ g.strip(" .") }}</strong></a>{% if not loop.last %}, {% endif %}{% endif %}{% endfor %}</span>
             <span>Năm: <strong>{{ movie.release_year or 2026 }}</strong></span>
             <span>Lượt xem: <strong>{{ movie.views or 0 }}</strong></span>
             {% set stars = movie.rating or 5 %}
