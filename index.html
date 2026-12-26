@@ -1,83 +1,127 @@
-<!doctype html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Thiệp cưới online</title>
+<!doctype html>
+<html lang="vi"><head>
+<meta charset="utf-8"><title>Quản lý thiệp cưới</title>
+<meta name="claude:search" content="Trang quản trị thiệp cưới chạy thử bằng tiếng Việt. Thêm nhiều cặp đôi, sửa từng mục, chọn màu, phông, cỡ chữ, ảnh, liên kết bản đồ và xem trước ngay. Dữ liệu lưu trên trình duyệt.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link href="https://fonts.googleapis.com/css2?family=Great+Vibes&family=Dancing+Script&family=Playfair+Display&family=Cormorant+Garamond:wght@500;700&display=swap" rel="stylesheet">
 <style>
-*{box-sizing:border-box}body{margin:0;background:#e8e6e1;font:16px/1.5 system-ui,sans-serif;color:#222}
-input,select,textarea,button{font:inherit;width:100%;padding:9px;margin:4px 0;border:1px solid #bbb;border-radius:6px;background:#fff;color:#222}button{width:auto;cursor:pointer}
-.qt{max-width:640px;margin:auto;padding:16px}
-.th{max-width:440px;margin:auto;min-height:100vh;background:var(--n);color:var(--c);text-align:center;padding:32px 22px;font:500 19px/1.55 "Cormorant Garamond",serif}
-.th h1,.th h2{font-family:var(--f),serif;font-weight:400;color:var(--a);line-height:1.3}.th h1{font-size:50px}.th h2{font-size:32px;margin-top:44px}
-.th img{width:100%;border-radius:12px}.th .bia{width:80%;aspect-ratio:3/4;object-fit:cover;border-radius:200px 200px 8px 8px}
-.th a{color:var(--a)}.th iframe{width:100%;height:240px;border:0}.pl{white-space:pre-line}
-#bi{position:fixed;inset:0;display:grid;place-content:center;gap:24px;text-align:center;background:var(--n);transition:.8s;padding:24px}
-#bi.mo{transform:translateY(-100%);visibility:hidden}
-#bi button{width:120px;height:120px;border-radius:50%;margin:auto;background:#8e2f3c;color:#f6dfa9;border:4px double #f6dfa9;font-size:52px}
-</style></head><body><div id="app">Đang tải…</div>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:#e8e6e1;color:#222;font:15px/1.5 system-ui,sans-serif}
+.app{display:flex;flex-wrap:wrap;gap:16px;padding:16px;align-items:flex-start}
+.qt{flex:1 1 320px;min-width:0}
+input,select,textarea,button{font:inherit;width:100%;padding:8px;margin:4px 0;border:1px solid #bbb;border-radius:6px;background:#fff;color:#222}
+button{width:auto;cursor:pointer}
+details{background:#f8f7f4;border-radius:8px;padding:8px 12px;margin:8px 0}summary{font-weight:700;cursor:pointer}
+#xem{flex:1 1 320px;max-width:420px;margin:auto;background:var(--n);color:var(--c);text-align:center;padding:36px 22px;border-radius:200px 200px 10px 10px;font:500 var(--s)/1.5 "Cormorant Garamond",serif}
+#xem h1,#xem h2{font-family:var(--f),serif;font-weight:400;color:var(--a);line-height:1.3;margin:.5em 0}
+#xem h1{font-size:2.6em}#xem h2{font-size:1.7em}
+#xem img{width:80%;aspect-ratio:3/4;object-fit:cover;border-radius:200px 200px 8px 8px}
+#xem a{display:inline-block;background:var(--a);color:var(--n);padding:8px 20px;border-radius:30px;text-decoration:none}
+.pl{white-space:pre-line}
+.app[hidden]{display:none}@media(min-width:760px){#xem{position:sticky;top:12px;max-height:95vh;overflow:auto}}
+</style></head><body>
+<div id="dn" class="qt" hidden style="max-width:420px;margin:auto;padding:20px"><h3>Đăng nhập quản trị</h3><input id="em" type="email" placeholder="Email"><input id="mk" type="password" placeholder="Mật khẩu"><button id="vao">Đăng nhập</button><p id="loi"></p></div>
+<div class="app" id="app" hidden>
+<div class="qt">
+<button id="ra">Đăng xuất</button><h3>Các cặp đôi</h3>
+<select id="ds" aria-label="Chọn cặp đôi"></select>
+<button id="them">Thêm cặp mới</button> <button id="nhan">Nhân bản</button> <button id="xoa">Xóa</button>
+<p id="bao" aria-live="polite"></p>
+<div id="form"></div>
+</div>
+<div id="xem"></div>
+</div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script>
-// Điền 2 giá trị này (Supabase > Project Settings > API). Chỉ dùng khóa anon, KHÔNG dùng service_role.
-const URL_SB='https://ongtmebzakstzaiqkjmj.supabase.co', KEY='sb_publishable_BTis_-n2UbquaHf26g3cMQ_dpKpTCJk';
-const sb=supabase.createClient(URL_SB,KEY),app=document.getElementById('app'),$=id=>document.getElementById(id);
-const e=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
-const MAU={'Kem rêu':['#fdfbf6','#2f3d33','#8a6a35','Great Vibes'],'Song hỷ đỏ':['#6d0f1f','#fff4e0','#e6c27a','Playfair Display'],'Hồng ngọt':['#fff1f0','#59393c','#b9545f','Dancing Script'],'Hoàng gia':['#14213d','#f4f1ea','#d9b56c','Great Vibes'],'Oải hương':['#f4f0fa','#3d3457','#7a5ea8','Dancing Script'],'Tối giản':['#ffffff','#222222','#555555','Playfair Display'],'Vang đỏ':['#fbf4ee','#4a1c28','#8e2f45','Great Vibes'],'Đồng quê':['#f3f6e8','#36422a','#647532','Dancing Script'],'Biển xanh':['#eef6f8','#1f3f4d','#27708a','Great Vibes'],'Mộc':['#f7ebe0','#4d3426','#a95c38','Playfair Display'],'Dạ tiệc':['#171512','#f3ead8','#d4af62','Great Vibes'],'Nắng đào':['#fff0e6','#5a3a30','#a85a3e','Dancing Script']};
-const O=[['dau','Cô dâu'],['re','Chú rể'],['loi','Lời mời','a'],['chuyen','Chuyện tình yêu','a'],['gai','Nhà gái','a'],['trai','Nhà trai','a'],['ngay','Ngày giờ cưới','datetime-local'],['lich','Chương trình','a'],['noi','Địa chỉ','a'],['bank','Số tài khoản mừng cưới','a'],['camon','Lời cảm ơn','a']];
-const moi=()=>({mau:'Kem rêu',dau:'Cô dâu',re:'Chú rể',loi:'Trân trọng kính mời bạn đến chung vui',ngay:'2027-02-14T11:00',anh:'',qr:'',album:[],khach:''});
-const bao=t=>{const b=$('bao');if(b)b.textContent=t;else app.textContent=t};
-const style=d=>{const m=MAU[d.mau]||MAU['Kem rêu'];return `--n:${m[0]};--c:${m[1]};--a:${m[2]};--f:'${m[3]}'`};
-
-async function thiepKhach(slug){
- const{data,error}=await sb.rpc('xem_thiep',{s:slug});
- if(error)return bao('Không tải được thiệp, bạn thử lại sau.');
- if(!data.length)return bao('Không tìm thấy thiệp này.');
- const{id,data:d}=data[0],khach=new URLSearchParams(location.search).get('moi')||'Quý khách',t=new Date(d.ngay);
- const muc=(h,x)=>x?`<h2>${h}</h2><p class="pl">${e(x)}</p>`:'';
- const ng=(d.ngay||'').slice(0,10),sau=new Date(ng+'T00:00Z');sau.setUTCDate(sau.getUTCDate()+1);
- const cal=isNaN(sau)?'':`https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent('Đám cưới '+d.dau+' và '+d.re)}&dates=${ng.replace(/-/g,'')}/${sau.toISOString().slice(0,10).replace(/-/g,'')}&location=${encodeURIComponent(d.noi||'')}`;
- document.title=`Thiệp cưới ${d.dau} và ${d.re}`;
- app.innerHTML=`<div class="th" style="${style(d)}"><div id="bi"><p>Trân trọng kính mời<br><b>${e(khach)}</b></p><button id="sap" aria-label="Mở thiệp">囍</button><p>Chạm để mở thiệp</p></div>
- ${d.anh?`<img class="bia" src="${e(d.anh)}" alt="Ảnh cưới">`:''}<h1>${e(d.dau)}<br>&amp;<br>${e(d.re)}</h1><p class="pl">${e(d.loi)}</p>
- <p><b>${isNaN(t)?'':t.toLocaleString('vi-VN',{dateStyle:'full',timeStyle:'short'})}</b></p><p id="dem"></p>${cal?`<a href="${cal}" target="_blank" rel="noopener">Lưu vào lịch</a>`:''}
- ${muc('Chuyện chúng mình',d.chuyen)}${muc('Nhà gái',d.gai)}${muc('Nhà trai',d.trai)}${muc('Chương trình',d.lich)}
- ${d.noi?`${muc('Địa điểm',d.noi)}<iframe loading="lazy" title="Bản đồ" src="https://www.google.com/maps?q=${encodeURIComponent(d.noi)}&output=embed"></iframe><a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(d.noi)}" target="_blank" rel="noopener">Chỉ đường</a>`:''}
- ${(d.album||[]).length?'<h2>Album</h2>'+d.album.map(s=>`<img src="${e(s)}" alt="Ảnh cưới">`).join(''):''}
- <h2>Xác nhận tham dự</h2><input id="ten" maxlength="80" value="${khach=='Quý khách'?'':e(khach)}" placeholder="Họ tên"><select id="den"><option value="1">Sẽ tham dự</option><option value="0">Rất tiếc bận</option></select><input id="so" type="number" min="1" max="10" value="1" aria-label="Số người"><textarea id="loi" maxlength="500" placeholder="Lời chúc"></textarea><button id="gui">Gửi xác nhận</button><p id="bao" aria-live="polite"></p>
- ${muc('Mừng cưới',d.bank)}${d.qr?`<img src="${e(d.qr)}" alt="Mã QR">`:''}${muc('Lời tri ân',d.camon)}</div>`;
- $('sap').onclick=()=>$('bi').classList.add('mo');
- const dem=()=>{const s=(t-Date.now())/1000;$('dem').textContent=s>0?`Còn ${s/86400|0} ngày ${s/3600%24|0} giờ`:''};dem();setInterval(dem,60000);
- $('gui').onclick=async()=>{const ten=$('ten').value.trim(),den=$('den').value=='1';if(!ten)return bao('Bạn nhập tên giúp mình nhé.');
-  $('gui').disabled=true;const{error}=await sb.rpc('gui_rsvp',{t:id,ten,den,so:den?Math.min(10,Math.max(1,+$('so').value||1)):0,loi:$('loi').value});
-  $('gui').disabled=!error;bao(error?'Chưa gửi được, bạn thử lại nhé.':'Đã gửi. Cảm ơn bạn!')};
+const $=id=>document.getElementById(id);
+const MAU={'Kem rêu':['#fdfbf6','#2f3d33','#8a6a35'],'Đỏ vàng':['#6d0f1f','#fff4e0','#e6c27a'],'Hồng phấn':['#fff1f0','#59393c','#b9545f'],'Xanh navy':['#14213d','#f4f1ea','#d9b56c'],'Tím oải hương':['#f4f0fa','#3d3457','#7a5ea8'],'Trắng đen':['#ffffff','#222222','#555555'],'Rượu vang':['#fbf4ee','#4a1c28','#8e2f45'],'Xanh bơ':['#f3f6e8','#36422a','#748a3c'],'Xanh biển':['#eef6f8','#1f3f4d','#2f7f96'],'Đất nung':['#f7ebe0','#4d3426','#a95c38'],'Đen vàng':['#171512','#f3ead8','#d4af62'],'Đào':['#fff0e6','#5a3a30','#c4694a']};
+const BO={'1. Vườn rêu':['Kem rêu','Great Vibes','Vòm','❀'],'2. Song hỷ đỏ':['Đỏ vàng','Playfair Display','Vuông','囍'],'3. Hồng ngọt':['Hồng phấn','Dancing Script','Tròn','♥'],'4. Hoàng gia':['Xanh navy','Great Vibes','Vòm','✦'],'5. Oải hương':['Tím oải hương','Dancing Script','Vòm','✿'],'6. Tối giản':['Trắng đen','Playfair Display','Vuông','—'],'7. Vang đỏ':['Rượu vang','Great Vibes','Bầu dục','❦'],'8. Đồng quê':['Xanh bơ','Dancing Script','Vuông','❧'],'9. Biển xanh':['Xanh biển','Great Vibes','Tròn','≈'],'10. Mộc':['Đất nung','Playfair Display','Vòm','❁'],'11. Dạ tiệc':['Đen vàng','Great Vibes','Bầu dục','✧'],'12. Nắng đào':['Đào','Dancing Script','Bầu dục','❀']};
+const NHOM=[
+['Giao diện',null,[['bo','Mẫu thiệp (chọn nhanh)',Object.keys(BO)],['hinh','Khung ảnh',['Vòm','Vuông','Tròn','Bầu dục']],['hoa','Họa tiết',['❀','囍','♥','✦','✿','—','❦','❧','≈','❁','✧']],['nhac','Nhạc nền (dưới 2MB)','audio'],['moi','Tên khách (xem thử)'],['mau','Mẫu màu',Object.keys(MAU)],['font','Kiểu chữ tên',['Great Vibes','Dancing Script','Playfair Display']],['co','Cỡ chữ','range']]],
+['Cô dâu chú rể','h_ten',[['dau','Cô dâu'],['re','Chú rể'],['loi','Lời mời','area'],['anh','Ảnh cưới','file']]],
+['Chuyện tình yêu','h_cy',[['chuyen','Câu chuyện','area']]],
+['Album ảnh','h_al',[['album','Chọn tối đa 8 ảnh','files']]],
+['Xác nhận tham dự','h_rs',[]],
+['Lời cảm ơn','h_cm',[['camon','Nội dung','area']]],
+['Gia đình','h_gd',[['gai','Nhà gái','area'],['trai','Nhà trai','area']]],
+['Thời gian','h_tg',[['ngay','Ngày giờ','datetime-local'],['lich','Chương trình','area']]],
+['Địa điểm','h_dd',[['noi','Tên và địa chỉ','area'],['map','Link Google Maps (bỏ trống sẽ tìm theo địa chỉ)']]],
+['Mừng cưới','h_mc',[['bank','Ngân hàng, số tài khoản','area'],['qr','Ảnh mã QR','file']]]];
+const moi=()=>({bo:'1. Vườn rêu',hinh:'Vòm',hoa:'❀',moi:'Quý khách',chuyen:'Từ lần đầu gặp gỡ đến ngày chung đôi.',album:[],camon:'Cảm ơn bạn đã đến chung vui cùng chúng mình.',mau:'Kem rêu',font:'Great Vibes',co:19,dau:'Minh Anh',re:'Hoàng Nam',loi:'Trân trọng kính mời bạn đến chung vui',anh:'',gai:'Ông bà Trần Văn A',trai:'Ông bà Nguyễn Văn B',ngay:'2027-02-14T17:30',lich:'09:00 Lễ vu quy\n11:00 Lễ thành hôn\n17:30 Tiệc cưới',noi:'Đan Phượng, Hà Nội',map:'',bank:'',qr:''});
+const sb=supabase.createClient('https://ongtmebzakstzaiqkjmj.supabase.co','sb_publishable_BTis_-n2UbquaHf26g3cMQ_dpKpTCJk');
+const Q=new URLSearchParams(location.search),SLUG=Q.get('t');
+let ds=[moi()],i=0,hen;
+const bao=t=>{$('bao').textContent=t};
+function luu(){bao('Chưa lưu…');clearTimeout(hen);const d=ds[i];hen=setTimeout(()=>ghi(d),800)}
+async function ghi(d){const{_id,_slug,...data}=d;const{error}=await sb.from('thiep').update({slug:_slug,data}).eq('id',_id);bao(error?'Không lưu được: '+error.message:'Đã lưu.')}
+const e=s=>String(s).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
+let mo=false;const am=new Audio();am.loop=true;
+function xem(){
+const d=ds[i],[n,c,a]=MAU[d.mau],v=$('xem');
+for(const[k,x]of Object.entries({n,c,a,f:`"${d.font}"`,s:d.co+'px'}))v.style.setProperty('--'+k,x);
+const map=/^https:\/\//.test(d.map)?d.map:'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(d.noi);
+const t=new Date(d.ngay);
+const k=`<p style="color:var(--a);font-size:1.8em;margin:24px 0 0">${e(d.hoa)}</p>`,bk={'Vòm':'200px 200px 8px 8px','Vuông':'6px','Tròn':'50%','Bầu dục':'50%'}[d.hinh];
+const lich=isNaN(t)?'':'https://calendar.google.com/calendar/render?action=TEMPLATE&text='+encodeURIComponent('Đám cưới '+d.dau+' và '+d.re)+'&dates='+d.ngay.slice(0,10).replace(/-/g,'')+'/'+d.ngay.slice(0,10).replace(/-/g,'')+'&location='+encodeURIComponent(d.noi);
+v.innerHTML=`<button id="bi" style="font-size:1em">✉ Trân trọng kính mời ${e(d.moi)}<br><small>Chạm để mở thiệp</small></button><div id="ruot" ${mo?'':'hidden'}>`+(d.h_ten?'':`${d.anh?`<img src="${e(d.anh)}" alt="Ảnh cưới" style="border-radius:${bk};${d.hinh=='Tròn'?'aspect-ratio:1':''}">`:''}<h1>${e(d.dau)}<br>&amp;<br>${e(d.re)}</h1><p class="pl">${e(d.loi)}</p>`)
++(d.h_cy?'':`${k}<h2>Chuyện chúng mình</h2><p class="pl">${e(d.chuyen)}</p>`)
++(d.h_gd?'':`<h2>Hai bên gia đình</h2><p class="pl"><b>Nhà gái</b>\n${e(d.gai)}</p><p class="pl"><b>Nhà trai</b>\n${e(d.trai)}</p>`)
++(d.h_tg?'':`<h2>Thời gian</h2><p><b>${isNaN(t)?'':t.toLocaleString('vi-VN',{dateStyle:'full',timeStyle:'short'})}</b></p><p class="pl">${e(d.lich)}</p>${lich?`<a href="${e(lich)}" target="_blank" rel="noopener">Lưu vào lịch</a>`:''}`)
++(d.h_dd?'':`<h2>Địa điểm</h2><p class="pl">${e(d.noi)}</p><a href="${e(map)}" target="_blank" rel="noopener">Chỉ đường</a>`)
++(d.h_mc||!(d.bank||d.qr)?'':`<h2>Mừng cưới</h2><p class="pl">${e(d.bank)}</p>${d.qr?`<img src="${e(d.qr)}" alt="Mã QR" style="aspect-ratio:auto;border-radius:8px">`:''}`)
++(d.h_al||!d.album.length?'':`${k}<h2>Album</h2><div style="display:grid;grid-template-columns:1fr 1fr;gap:6px">${d.album.map(s=>`<img src="${e(s)}" alt="Ảnh cưới" style="width:100%;border-radius:8px">`).join('')}</div>`)
++(d.h_rs?'':`${k}<h2>Gửi lời hồi đáp</h2><input id="rt" placeholder="Họ tên"><textarea id="rl" placeholder="Lời chúc"></textarea><select id="rd"><option>Sẽ tham dự</option><option>Rất tiếc bận</option></select><button id="gui">Gửi xác nhận</button><p id="kqr" aria-live="polite"></p>`)
++(d.h_cm?'':`${k}<h2>Lời tri ân</h2><p class="pl">${e(d.camon)}</p>`)+'</div>';
+$('bi').onclick=()=>{mo=true;$('ruot').hidden=false;if(am.getAttribute('src'))am.play().catch(()=>{})};
+if($('gui'))$('gui').onclick=async()=>{const n=$('rt').value.trim().slice(0,80),den=$('rd').value=='Sẽ tham dự';if(!n){$('kqr').textContent='Bạn nhập tên giúp mình nhé.';return}
+if(!SLUG){$('kqr').textContent='Đây là bản xem trước, không gửi.';return}
+$('gui').disabled=true;const{error}=await sb.rpc('gui_rsvp',{t:d._id,ten:n,den,so:den?1:0,loi:$('rl').value.slice(0,500)});$('gui').disabled=!error;$('kqr').textContent=error?'Chưa gửi được, bạn thử lại nhé.':'Đã gửi. Cảm ơn bạn!'};
+if(!SLUG)$('ds').innerHTML=ds.map((x,j)=>`<option value="${j}" ${j==i?'selected':''}>${e(x.dau)} và ${e(x.re)}</option>`).join('');
 }
-
-function dangNhap(){
- app.innerHTML=`<div class="qt"><h2>Đăng nhập quản trị</h2><input id="em" type="email" placeholder="Email"><input id="mk" type="password" placeholder="Mật khẩu"><button id="vao">Đăng nhập</button><p id="bao"></p></div>`;
- $('vao').onclick=async()=>{const{error}=await sb.auth.signInWithPassword({email:$('em').value,password:$('mk').value});error?bao('Sai email hoặc mật khẩu.'):quanTri()};
+function form(){
+const d=ds[i],f=$('form');f.innerHTML='';
+NHOM.forEach(([ten,an,o],g)=>{
+const box=document.createElement('details');box.open=g<2;
+box.innerHTML=`<summary>${ten}</summary>`+(an?`<label><input type="checkbox" data-k="${an}" style="width:auto" ${d[an]?'':'checked'}> Hiện mục này</label>`:'')
++o.map(([k,l,t])=>`<label>${l}${Array.isArray(t)?`<select data-k="${k}">${t.map(x=>`<option ${x==d[k]?'selected':''}>${x}</option>`).join('')}</select>`:t=='area'?`<textarea rows="3" data-k="${k}">${e(d[k])}</textarea>`:t=='audio'?`<input type="file" accept="audio/*" data-k="${k}">`:t=='files'?`<input type="file" accept="image/*" multiple data-k="${k}">`:t=='file'?`<input type="file" accept="image/*" data-k="${k}">`:t=='range'?`<input type="range" min="15" max="26" data-k="${k}" value="${d[k]}">`:`<input type="${t||'text'}" data-k="${k}" value="${e(d[k])}">`}</label>`).join('');
+f.append(box)});
 }
-async function quanTri(chon){
- const{data:ds,error}=await sb.from('thiep').select('id,slug,data').order('slug');
- if(error)return bao('Lỗi tải dữ liệu: '+error.message);
- const r=ds.find(x=>x.id==chon)||ds[0];
- app.innerHTML=`<div class="qt"><button id="ra">Đăng xuất</button> <button id="them">Thêm cặp mới</button><select id="ds">${ds.map(x=>`<option value="${x.id}" ${x==r?'selected':''}>${e(x.data.dau)} và ${e(x.data.re)}</option>`).join('')}</select><p id="bao" aria-live="polite"></p><div id="f"></div></div>`;
- $('ra').onclick=async()=>{await sb.auth.signOut();dangNhap()};
- $('them').onclick=async()=>{const{data,error}=await sb.from('thiep').insert({slug:'thiep-'+Date.now().toString(36),data:moi()}).select().single();error?bao(error.message):quanTri(data.id)};
- $('ds').onchange=x=>quanTri(x.target.value);
- if(!r)return;
- const d={...moi(),...r.data};
- $('f').innerHTML=`<label>Đường dẫn (chữ thường, số, gạch ngang)<input id="slug" value="${e(r.slug)}"></label><label>Mẫu thiệp<select data-k="mau">${Object.keys(MAU).map(m=>`<option ${m==d.mau?'selected':''}>${m}</option>`).join('')}</select></label>
- ${O.map(([k,l,t])=>`<label>${l}${t=='a'?`<textarea data-k="${k}">${e(d[k])}</textarea>`:`<input data-k="${k}" type="${t||'text'}" value="${e(d[k])}">`}</label>`).join('')}
- <label>Ảnh bìa<input type="file" accept="image/*" data-a="anh"></label><label>Album (tối đa 6)<input type="file" accept="image/*" data-a="album" multiple></label><label>Ảnh QR<input type="file" accept="image/*" data-a="qr"></label>
- <label>Danh sách khách (mỗi dòng một tên)<textarea data-k="khach">${e(d.khach)}</textarea></label>
- <button id="luu">Lưu</button> <button id="link">Tạo link cho từng khách</button> <button id="xoa">Xóa thiệp</button><textarea id="kq" rows="6" readonly aria-label="Link mời"></textarea><h3>Phản hồi</h3><div id="ph"></div>`;
- $('f').oninput=x=>{const k=x.target.dataset.k;if(k){d[k]=x.target.value;bao('Chưa lưu.')}};
- $('f').onchange=async x=>{const k=x.target.dataset.a;if(!k)return;
-  try{const a=await Promise.all([...x.target.files].slice(0,k=='album'?6:1).map(async f=>{const b=await createImageBitmap(f),h=Math.min(1,800/Math.max(b.width,b.height)),c=document.createElement('canvas');c.width=b.width*h;c.height=b.height*h;c.getContext('2d').drawImage(b,0,0,c.width,c.height);return c.toDataURL(k=='qr'?'image/png':'image/jpeg',.75)}));
-  if(a.length){d[k]=k=='album'?a:a[0];bao('Đã nhận ảnh, nhớ bấm Lưu.')}}catch(err){bao('Không đọc được ảnh này.')}};
- const luu=async()=>{const{error}=await sb.from('thiep').update({slug:$('slug').value.trim(),data:d}).eq('id',r.id);bao(error?'Không lưu được. Kiểm tra đường dẫn (có thể trùng).':'Đã lưu.');if(!error)r.slug=$('slug').value.trim();return !error};
- $('luu').onclick=luu;
- $('link').onclick=async()=>{if(!await luu())return;$('kq').value=d.khach.split('\n').map(s=>s.trim()).filter(Boolean).map(n=>`${n}: ${location.origin}${location.pathname}?t=${r.slug}&moi=${encodeURIComponent(n)}`).join('\n')};
- $('xoa').onclick=async()=>{if(!confirm('Xóa thiệp này và toàn bộ phản hồi?'))return;const{error}=await sb.from('thiep').delete().eq('id',r.id);error?bao(error.message):quanTri()};
- const{data:p,error:loiPh}=await sb.from('rsvp').select('*').eq('thiep_id',r.id).order('luc',{ascending:false});
- $('ph').innerHTML=loiPh?'Không tải được phản hồi.':`<p><b>Tổng số người sẽ đến: ${p.reduce((s,x)=>s+x.so,0)}</b></p>`+p.map(x=>`<p>${e(x.ten)}: ${x.den?x.so+' người':'bận'}. ${e(x.loi)}</p>`).join('');
-}
-const slug=new URLSearchParams(location.search).get('t');
-if(slug)thiepKhach(slug);else sb.auth.getSession().then(({data})=>data.session?quanTri():dangNhap());
+$('form').oninput=ev=>{
+const x=ev.target,k=x.dataset.k,d=ds[i];
+if(k=='slug'){d._slug=x.value.trim();luu();return}
+if(k=='khach'){d.khach=x.value;luu();return}
+if(k=='nhac'){const f=x.files[0];if(!f)return;if(f.size>2e6){bao('Nhạc phải dưới 2MB.');return}const r=new FileReader();r.onload=()=>{d.nhac=r.result;am.src=r.result;luu()};r.readAsDataURL(f);return}
+if(k=='bo'){const[m,f,hi,ho]=BO[x.value];Object.assign(d,{bo:x.value,mau:m,font:f,hinh:hi,hoa:ho});luu();form();xem();return}
+if(k=='album'){Promise.all([...x.files].slice(0,8).map(async f=>{const b=await createImageBitmap(f),r=Math.min(1,500/Math.max(b.width,b.height)),c=document.createElement('canvas');c.width=b.width*r;c.height=b.height*r;c.getContext('2d').drawImage(b,0,0,c.width,c.height);return c.toDataURL('image/jpeg',.75)})).then(a=>{d.album=a;luu();xem()});return}
+if(x.type=='file'){const file=x.files[0];if(!file)return;const im=new Image();im.onload=()=>{const r=Math.min(1,700/Math.max(im.width,im.height)),cv=document.createElement('canvas');cv.width=im.width*r;cv.height=im.height*r;cv.getContext('2d').drawImage(im,0,0,cv.width,cv.height);d[k]=cv.toDataURL('image/jpeg',.82);luu();xem();URL.revokeObjectURL(im.src)};im.src=URL.createObjectURL(file);return}
+d[k]=x.type=='checkbox'?!x.checked:x.value;luu();xem()};
+const nap=d=>{mo=false;am.pause();d.nhac?am.src=d.nhac:am.removeAttribute('src')};
+const ve=()=>{const d=ds[i];nap(d);form();
+$('form').insertAdjacentHTML('afterbegin',`<label>Đường dẫn (chữ thường, số, gạch ngang)<input data-k="slug" value="${e(d._slug)}"></label>`);
+$('form').insertAdjacentHTML('beforeend',`<details open><summary>Khách mời và phản hồi</summary><textarea rows="4" data-k="khach" placeholder="Mỗi dòng một tên">${e(typeof d.khach=='string'?d.khach:'')}</textarea><button id="link">Tạo link mời</button><textarea id="kq" rows="4" readonly></textarea><div id="ph"></div></details>`);
+$('link').onclick=()=>{$('kq').value=String(d.khach||'').split('\n').map(s=>s.trim()).filter(Boolean).map(n=>`${n}: ${location.origin}/?t=${d._slug}&moi=${encodeURIComponent(n)}`).join('\n')};
+xem();phanHoi(d)};
+async function phanHoi(d){const{data,error}=await sb.from('rsvp').select('*').eq('thiep_id',d._id).order('luc',{ascending:false});if(ds[i]!==d)return;
+$('ph').innerHTML=error?'Không tải được phản hồi.':`<p><b>${data.filter(x=>x.den).length} người sẽ đến</b></p>`+data.map(x=>`<p>${e(x.ten)}: ${x.den?'sẽ đến':'bận'}. ${e(x.loi)}</p>`).join('')}
+async function tai(id){const{data,error}=await sb.from('thiep').select('id,slug,data').order('slug');if(error){bao('Lỗi tải: '+error.message);return}
+if(!data.length)return them(moi());
+ds=data.map(r=>({...moi(),...r.data,_id:r.id,_slug:r.slug}));i=Math.max(0,ds.findIndex(x=>x._id==id));ve()}
+async function them(mau){const{_id,_slug,...data}=mau;const r=await sb.from('thiep').insert({slug:'thiep-'+Date.now().toString(36),data}).select().single();r.error?bao('Lỗi: '+r.error.message):tai(r.data.id)}
+async function xong(){if(hen){clearTimeout(hen);await ghi(ds[i])}}
+$('ds').onchange=async ev=>{const j=+ev.target.value;await xong();i=j;ve()};
+$('them').onclick=async()=>{await xong();them(moi())};
+$('nhan').onclick=async()=>{await xong();them({...ds[i],khach:''})};
+$('xoa').onclick=async()=>{if(!confirm('Xóa thiệp này và toàn bộ phản hồi?'))return;clearTimeout(hen);const{error}=await sb.from('thiep').delete().eq('id',ds[i]._id);error?bao(error.message):tai()};
+$('ra').onclick=async()=>{await xong();await sb.auth.signOut();location.reload()};
+(async()=>{
+if(SLUG){const{data,error}=await sb.rpc('xem_thiep',{s:SLUG});
+ if(error||!data.length){document.body.textContent=error?'Không tải được thiệp.':'Không tìm thấy thiệp này.';return}
+ ds=[{...moi(),...data[0].data,_id:data[0].id,moi:Q.get('moi')||'Quý khách'}];nap(ds[0]);
+ $('app').querySelector('.qt').remove();document.title='Thiệp cưới '+ds[0].dau+' và '+ds[0].re;xem();$('app').hidden=false;return}
+const{data:{session}}=await sb.auth.getSession();
+if(session){$('dn').remove();$('app').hidden=false;tai();return}
+$('dn').hidden=false;
+$('vao').onclick=async()=>{const{error}=await sb.auth.signInWithPassword({email:$('em').value,password:$('mk').value});error?$('loi').textContent='Lỗi: '+error.message:location.reload()};
+})();
 </script></body></html>
