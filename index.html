@@ -67,7 +67,7 @@ details{background:#f8f7f4;border-radius:8px;padding:8px 12px;margin:8px 0}summa
 <div id="dn" class="qt" hidden style="max-width:420px;margin:auto;padding:20px"><h3>Đăng nhập quản trị</h3><input id="em" type="email" placeholder="Email"><input id="mk" type="password" placeholder="Mật khẩu"><button id="vao">Đăng nhập</button><p id="loi"></p></div>
 <div class="app" id="app" hidden>
 <div class="qt">
-<button id="ra">Đăng xuất</button><h3>Các cặp đôi</h3>
+<button id="ra">Đăng xuất</button> <a href="/studio">Mẫu thiệp và trình kéo thả</a><h3>Các cặp đôi</h3>
 <select id="ds" aria-label="Chọn cặp đôi"></select>
 <button id="them">Thêm cặp mới</button> <button id="nhan">Nhân bản</button> <button id="xoa">Xóa</button>
 <p id="bao" aria-live="polite"></p>
@@ -181,8 +181,9 @@ async function phanHoi(d){setTimeout(()=>{},0);const{data,error}=await sb.from('
 $('ph').innerHTML=error?'Không tải được phản hồi.':`<p><b>${data.reduce((s,x)=>s+x.so,0)} người sẽ đến</b></p><button id="csv">Tải danh sách (Excel)</button>`+data.map(x=>`<p>${e(x.ten)}: ${x.den?x.so+' người':'bận'}. ${e(x.loi)}</p>`).join('');if($('csv'))$('csv').onclick=()=>taiCsv(data)}
 function taiCsv(a){const o=s=>'"'+String(s??'').replace(/^[=+\-@]/,"'$&").replace(/"/g,'""')+'"';const u=URL.createObjectURL(new Blob(['\ufeffTên,Số người,Lời chúc\n'+a.map(x=>[o(x.ten),x.so,o(x.loi)].join(',')).join('\n')],{type:'text/csv'}));const l=document.createElement('a');l.href=u;l.download='khach-moi.csv';l.click();URL.revokeObjectURL(u)}
 async function tai(id){const{data,error}=await sb.from('thiep').select('id,slug,data').order('slug');if(error){bao('Lỗi tải: '+error.message);return}
-if(!data.length)return them(moi());
-ds=data.map(r=>({...moi(),...r.data,_id:r.id,_slug:r.slug}));i=Math.max(0,ds.findIndex(x=>x._id==id));ve()}
+const cuoi=data.filter(r=>!r.data.els);
+if(!cuoi.length)return them(moi());
+ds=cuoi.map(r=>({...moi(),...r.data,_id:r.id,_slug:r.slug}));i=Math.max(0,ds.findIndex(x=>x._id==id));ve()}
 async function them(mau){const{_id,_slug,...data}=mau;const r=await sb.from('thiep').insert({slug:'thiep-'+Date.now().toString(36),data}).select().single();r.error?bao('Lỗi: '+r.error.message):tai(r.data.id)}
 async function xong(){if(hen){clearTimeout(hen);await ghi(ds[i])}}
 $('ds').onchange=async ev=>{const j=+ev.target.value;await xong();i=j;ve()};
