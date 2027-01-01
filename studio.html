@@ -23,6 +23,8 @@ button{cursor:pointer}main{padding:16px;max-width:1100px;margin:auto}
 .roi{position:fixed;top:-30px;pointer-events:none;font-style:normal;animation:roi linear infinite both;z-index:5}@keyframes roi{to{translate:60px 110vh;rotate:360deg}}
 #xem{position:relative}.phu{position:absolute;inset:0;width:100%;border:0;border-radius:0;background:#17343d;color:#fff;font-size:20px;z-index:6}
 @media(prefers-reduced-motion:reduce){.el,.roi{animation:none!important}.roi{display:none}}
+main{max-width:1300px}#cot{width:252px;height:470px;text-align:center}#song{width:252px;height:448px;overflow:hidden;box-shadow:0 8px 30px #0002;text-align:left}#song .the{transform:scale(.7)}
+@media(max-width:759px){#khung{position:sticky;top:0;z-index:4}#cot{display:none}}
 </style></head><body>
 <header><b>Xưởng thiệp</b><span id="bao" aria-live="polite"></span><button id="ve" hidden>Về danh sách</button><a href="/" style="color:#fff">Trang thiệp cưới</a></header>
 <main>
@@ -30,6 +32,7 @@ button{cursor:pointer}main{padding:16px;max-width:1100px;margin:auto}
 <section id="ds" hidden><h2>Thiệp của tôi</h2><div class="luoi" id="cua"></div><h2>Mẫu tôi thiết kế</h2><button id="trong">Thiết kế mẫu từ trang trắng</button><div class="luoi" id="rieng"></div><h2>Mẫu có sẵn</h2><div class="luoi" id="mau"></div></section>
 <section id="bs" hidden>
 <div id="khung"></div>
+<div id="cot"><div id="song"></div><small>Khách sẽ thấy như thế này</small></div>
 <div id="ct">
 <div><button id="tc">Thêm chữ</button><button id="th">Thêm khối</button><label>Thêm / thay ảnh <input id="ta" type="file" accept="image/*" style="width:190px"></label></div>
 <div><button id="vom">Thêm khung ảnh vòm</button><button id="goc">Thêm hoa góc</button><label>Màu hoa <input id="mh" type="color" value="#e99aa4"></label></div>
@@ -59,7 +62,7 @@ const chu=(t,y,s,c,f='Be Vietnam Pro')=>({k:'chu',t,x:20,y,w:320,s,c,f,r:0});
 const khoi=(x,y,w,h,c,r=0)=>({k:'khoi',x,y,w,h,c,r});
 function mau(ten,nen,dam,nhan,kieu,tieude,ten2,f){
 const trang=[[khoi(30,30,300,580,nhan,50),khoi(34,34,292,572,nen,50)],[khoi(0,0,360,18,nhan),khoi(0,622,360,18,nhan)],[khoi(-90,-90,240,240,nhan,50),khoi(230,500,220,220,nhan,50)]][kieu];
-return{ten,nen,els:[...trang,chu(tieude,130,18,dam),chu(ten2,200,52,dam,f),chu('Trân trọng kính mời bạn đến chung vui',390,18,dam,'Cormorant Garamond'),chu('17:30, Chủ nhật 14/02/2027\nHà Nội',470,16,dam)]}}
+return{ten,nen,els:[...trang,chu(tieude,130,18,dam),chu(ten2,185,44,dam,f),chu('Trân trọng kính mời bạn đến chung vui',405,18,dam,'Cormorant Garamond'),chu('17:30, Chủ nhật 14/02/2027\nHà Nội',470,16,dam)]}}
 const MAU=[
 mau('Cưới vườn rêu','#fdfbf6','#2f3d33','#8a9a72',0,'Lễ thành hôn','Minh Anh\n&\nHoàng Nam','Great Vibes'),
 mau('Cưới song hỷ','#7d1424','#fff4e0','#e6c27a',1,'囍 Tiệc báo hỷ 囍','Thu Hà\n&\nĐức Minh','Playfair Display'),
@@ -80,7 +83,7 @@ return svg('0 0 160 160',[[20,70,70],[35,100,100],[70,22,10],[105,30,35],[55,58,
 const anh=(src,x,y,w,h,them={})=>({k:'anh',src,x,y,w,h,r:0,...them});
 [['Hoa hồng phấn','#fff6f4','#6b3f45','#e99aa4','#93ab8c'],['Vườn trắng','#f5f7f1','#33452f','#ffffff','#7f9a6f'],['Đỏ nhung','#5e1422','#fff1dc','#d9596b','#b8935a'],['Xanh pastel','#eef5fa','#274257','#9dc1e0','#8aa891']].forEach(([ten,nen,chuM,h,la])=>{
 const g=hoa(h,la),cho=svg('0 0 240 320','<rect width="240" height="320" fill="#d8d3cc"/><text x="120" y="165" text-anchor="middle" font-family="sans-serif" font-size="18" fill="#555">Ảnh của bạn</text>');
-const els=[chu('THIỆP MỜI CƯỚI',32,15,chuM),anh(cho,60,70,240,320,{vom:1,a:'mo'}),anh(g,-10,-10,140,140,{a:'to'}),anh(g,230,300,140,140,{lat:'-1,-1',a:'to'}),chu('Minh Anh & Hoàng Nam',410,36,chuM,'Great Vibes'),chu('Trân trọng kính mời bạn đến dự\nbữa tiệc chung vui cùng gia đình',480,17,chuM,'Cormorant Garamond'),chu('17:30 | 14 . 02 . 2027\nHà Nội',555,18,chuM,'Playfair Display')];
+const els=[chu('THIỆP MỜI CƯỚI',32,15,chuM),anh(cho,60,70,240,320,{vom:1,a:'mo'}),anh(g,-10,-10,140,140,{a:'to'}),anh(g,230,245,140,140,{lat:'-1,-1',a:'to'}),chu('Minh Anh & Hoàng Nam',388,29,chuM,'Great Vibes'),chu('Trân trọng kính mời bạn đến dự\nbữa tiệc chung vui cùng gia đình',455,17,chuM,'Cormorant Garamond'),chu('17:30 | 14 . 02 . 2027\nHà Nội',540,18,chuM,'Playfair Display')];
 els.forEach(e=>{if(e.k==='chu')e.a='len'});MAU.unshift({ten,nen,els,roi:'❀'})});
 $('vom').onclick=()=>them(anh(svg('0 0 240 320','<rect width="240" height="320" fill="#d8d3cc"/><text x="120" y="165" text-anchor="middle" font-family="sans-serif" font-size="18" fill="#555">Ảnh của bạn</text>'),60,70,240,320,{vom:1}));
 $('goc').onclick=()=>them(anh(hoa($('mh').value,'#8fa985'),0,0,140,140));
@@ -106,9 +109,9 @@ if(e.k==='chu'){n.textContent=e.t;Object.assign(n.style,{color:e.c,fontSize:e.s+
 else{n.style.height=e.h+'px';if(e.k==='khoi')n.style.background=e.c;else if(String(e.src).startsWith('data:image/')){const m=new Image();m.src=e.src;if(e.lat)m.style.transform=`scale(${e.lat})`;m.alt='Ảnh trên thiệp';n.append(m)}}
 if(sua){n.onpointerdown=ev=>keo(ev,i,false);if(i===sel){const t=document.createElement('i');t.className='tay';t.onpointerdown=ev=>keo(ev,i,true);n.append(t)}}
 p.append(n)});return p}
-let d,id,slug,sel=-1,cu=[],tl=1,ban=false;
+let hs,d,id,slug,sel=-1,cu=[],tl=1,ban=false;
 const nhoLai=()=>{cu.push(copy(d));if(cu.length>30)cu.shift();ban=true;bao('Chưa lưu')};
-function sua(){const k=$('khung');tl=Math.min(1,(innerWidth-32)/360);k.style.width=360*tl+'px';k.style.height=640*tl+'px';
+function sua(){const k=$('khung');tl=Math.min(1,(innerWidth-32)/360,innerWidth<760?innerHeight*.55/640:1);clearTimeout(hs);hs=setTimeout(()=>$('song').replaceChildren(ve(d)),400);k.style.width=360*tl+'px';k.style.height=640*tl+'px';
 const p=ve(d,true);p.style.transform=`scale(${tl})`;p.onpointerdown=ev=>{if(ev.target===p){sel=-1;sua()}};k.replaceChildren(p);
 const e=d.els[sel];$('tt').hidden=!e;$('nen').value=d.nen;$('roi').value=d.roi||'';if(!e)return;$('p_a').value=e.a||'';
 $('p_t').hidden=$('p_f').hidden=$('p_s').parentNode.hidden=e.k!=='chu';$('p_c').parentNode.hidden=e.k==='anh';
