@@ -125,8 +125,8 @@ for(const x of'tfscra'){const n=$('p_'+x);n.onfocus=n.onpointerdown=()=>{if(sel>
 const them=e=>{nhoLai();d.els.push(e);sel=d.els.length-1;sua()};
 $('tc').onclick=()=>them(chu('Chữ mới',300,24,'#333333'));
 $('th').onclick=()=>them(khoi(120,260,120,120,'#c9a15a'));
-$('ta').onchange=async ev=>{const f=ev.target.files[0];if(!f)return;const b=await createImageBitmap(f),r=Math.min(1,700/Math.max(b.width,b.height)),c=document.createElement('canvas');c.width=b.width*r;c.height=b.height*r;c.getContext('2d').drawImage(b,0,0,c.width,c.height);
-const src=c.toDataURL('image/jpeg',.8);if(d.els[sel]?.k==='anh'){nhoLai();d.els[sel].src=src;delete d.els[sel].lat;sua()}else them({k:'anh',src,x:80,y:200,w:200,h:200*b.height/b.width,r:0});ev.target.value=''};
+$('ta').onchange=async ev=>{const f=ev.target.files[0];if(!f)return;const b=await createImageBitmap(f),r=Math.min(1,1400/Math.max(b.width,b.height)),c=document.createElement('canvas');c.width=b.width*r;c.height=b.height*r;c.getContext('2d').drawImage(b,0,0,c.width,c.height);
+const src=c.toDataURL('image/jpeg',.9);if(d.els[sel]?.k==='anh'){nhoLai();d.els[sel].src=src;delete d.els[sel].lat;sua()}else them({k:'anh',src,x:80,y:200,w:200,h:200*b.height/b.width,r:0});ev.target.value=''};
 $('nen').oninput=ev=>{d.nen=ev.target.value;ban=true;sua()};$('nen').onfocus=nhoLai;
 $('ht').onclick=()=>{if(cu.length){d=cu.pop();sel=-1;ban=true;sua()}};
 $('lat').onclick=()=>{const e=d.els[sel];if(e.k!=='anh')return;nhoLai();e.lat=e.lat?'':'-1,1';sua()};
